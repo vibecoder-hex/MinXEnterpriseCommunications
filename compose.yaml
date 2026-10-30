@@ -1,0 +1,7 @@
+﻿services:
+  minxenterprisecommunications:
+    image: minxenterprisecommunications
+    build:
+      context: .
+      dockerfile: MinXEnterpriseCommunications/Dockerfile
+
