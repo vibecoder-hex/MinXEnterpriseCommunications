@@ -1,5 +1,5 @@
 ﻿services:
-  minxenterprisecommunications:
+  minx_api:
     image: minxenterprisecommunications
     build:
       context: .
