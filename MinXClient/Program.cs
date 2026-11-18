@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.SignalR.Client;
 
 var connection = new HubConnectionBuilder()
-    .WithUrl("http://localhost:5212/Chat")
+    .WithUrl("http://localhost:8080/Chat")
     .WithAutomaticReconnect()
     .Build();
 
