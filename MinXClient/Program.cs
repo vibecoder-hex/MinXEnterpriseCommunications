@@ -2,20 +2,25 @@
 
 var connection = new HubConnectionBuilder()
     .WithUrl("http://localhost:5212/Chat")
+    .WithAutomaticReconnect()
     .Build();
 
-connection.On("ReceiveMessage", (string user, string message) =>
+connection.On("ReceiveMessage", (string senderId, string message) =>
 {
-    Console.WriteLine($"{user}: {message}");
+    Console.WriteLine($"{senderId}: {message}");
 });
 
 await connection.StartAsync();
 
-Console.WriteLine("Ваше имя: ");
-string username = Console.ReadLine();
+Console.WriteLine("Enter username: ");
+string senderUsername = Console.ReadLine();
+await connection.InvokeAsync("RegisterUser", senderUsername);
+
+Console.WriteLine("Enter target receiver username: ");
+string receiverUsername = Console.ReadLine();
 
 while (true)
 {
     string message = Console.ReadLine();
-    await connection.InvokeAsync("SendMessageToAll", username, message);
+    await connection.InvokeAsync("SendMessageToUser", senderUsername, receiverUsername, message);
 }

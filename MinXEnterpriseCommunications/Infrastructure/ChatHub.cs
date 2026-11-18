@@ -4,13 +4,18 @@ namespace MinXEnterpriseCommunications.Infrastructure;
 
 public interface IChatClient
 {
-    Task ReceiveMessage(string user, string message);
+    Task ReceiveMessage(string senderId, string message);
 }
 
 public class ChatHub : Hub<IChatClient>
 {
-    public async Task SendMessageToAll(string user, string message)
+    public async Task RegisterUser(string username)
     {
-        await Clients.All.ReceiveMessage(user, message);
+        await Groups.AddToGroupAsync(Context.ConnectionId, username);
+    }
+    
+    public async Task SendMessageToUser(string senderId, string targetUserId, string message)
+    {
+        await Clients.Group(targetUserId).ReceiveMessage(senderId, message);
     }
 }
