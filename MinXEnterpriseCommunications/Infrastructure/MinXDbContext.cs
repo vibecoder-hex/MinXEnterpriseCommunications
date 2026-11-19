@@ -34,6 +34,8 @@ public partial class MinXDbContext : DbContext
             entity.Property(e => e.MediaUrl)
                 .HasMaxLength(512)
                 .HasColumnName("media_url");
+            entity.Property(e => e.Type)
+                .HasColumnName("type");
         });
 
         modelBuilder.Entity<ChatMember>(entity =>
@@ -52,12 +54,12 @@ public partial class MinXDbContext : DbContext
             entity.Property(e => e.ChatUuid).HasColumnName("chat_uuid");
             entity.Property(e => e.UserUuid).HasColumnName("user_uuid");
 
-            entity.HasOne(d => d.ChatUu).WithMany(p => p.ChatMembers)
+            entity.HasOne(d => d.Chat).WithMany(p => p.ChatMembers)
                 .HasForeignKey(d => d.ChatUuid)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_chat_member_chat");
 
-            entity.HasOne(d => d.UserUu).WithMany(p => p.ChatMembers)
+            entity.HasOne(d => d.User).WithMany(p => p.ChatMembers)
                 .HasForeignKey(d => d.UserUuid)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_chat_member_user");
@@ -83,6 +85,7 @@ public partial class MinXDbContext : DbContext
             entity.Property(e => e.SenderUuid).HasColumnName("sender_uuid");
             entity.Property(e => e.SendingTime).HasColumnName("sending_time");
             entity.Property(e => e.Text).HasColumnName("text");
+            entity.Property(e => e.Status).HasColumnName("status");
 
             entity.HasOne(d => d.ChatUu).WithMany(p => p.Messages)
                 .HasForeignKey(d => d.ChatUuid)
@@ -112,6 +115,10 @@ public partial class MinXDbContext : DbContext
             entity.Property(e => e.Email)
                 .HasMaxLength(512)
                 .HasColumnName("email");
+            entity.Property(e => e.Role)
+                .HasColumnName("role");
+            entity.Property(e => e.Status)
+                .HasColumnName("status");
             entity.Property(e => e.MediaUrl)
                 .HasMaxLength(512)
                 .HasColumnName("media_url");

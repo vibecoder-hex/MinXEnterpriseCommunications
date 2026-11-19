@@ -9,7 +9,7 @@ public partial class ChatMember
     public Guid ChatUuid { get; set; }
     
 
-    public virtual Chat ChatUu { get; set; } = null!;
+    public virtual Chat Chat { get; set; } = null!;
 
-    public virtual User UserUu { get; set; } = null!;
+    public virtual User User { get; set; } = null!;
 }
