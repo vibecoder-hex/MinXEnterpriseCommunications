@@ -1,6 +1,11 @@
 namespace MinXEnterpriseCommunications.ApplicationServices;
 
-public class AuthenticationService
+public interface IAuthenticationService
+{
+    
+}
+
+public class AuthenticationService : IAuthenticationService
 {
     
 }

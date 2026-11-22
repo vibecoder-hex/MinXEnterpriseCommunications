@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MinXEnterpriseCommunications.Domain.Enums;
 using MinXEnterpriseCommunications.Infrastructure;
-using MinXEnterpriseCommunications.Repositories;
+using MinXEnterpriseCommunications.Infrastructure.Authentication;
+using MinXEnterpriseCommunications.Infrastructure.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,6 +44,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddScoped<IUserQueryRepository, UserQueryRepository>();
 builder.Services.AddScoped<IUserCommandRepository, UserCommandRepository>();
+builder.Services.AddScoped<ITokenProvider, JwtTokenProvider>();
 
 var app = builder.Build();
 

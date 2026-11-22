@@ -1,12 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using MinXEnterpriseCommunications.Domain.Models;
-using MinXEnterpriseCommunications.Infrastructure;
 
-namespace MinXEnterpriseCommunications.Repositories;
+namespace MinXEnterpriseCommunications.Infrastructure.Repositories;
 
 public interface IUserQueryRepository
 {
-    Task<User?> GetUserByUsernme(string username);
+    Task<User?> GetUserByUsername(string username);
 }
 
 public interface IUserCommandRepository
@@ -24,7 +23,7 @@ public class UserQueryRepository : IUserQueryRepository
         _dbContext = dbContext;
     }
 
-    public async Task<User?> GetUserByUsernme(string username)
+    public async Task<User?> GetUserByUsername(string username)
     {
         return await _dbContext.Users
             .AsNoTracking()
