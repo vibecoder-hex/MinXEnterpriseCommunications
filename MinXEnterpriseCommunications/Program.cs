@@ -2,6 +2,9 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using MinXEnterpriseCommunications.Application.Interfaces;
+using MinXEnterpriseCommunications.Application.Services;
 using MinXEnterpriseCommunications.Domain.Enums;
 using MinXEnterpriseCommunications.Infrastructure;
 using MinXEnterpriseCommunications.Infrastructure.Authentication;
@@ -13,7 +16,21 @@ builder.Services.AddSignalR();
 builder.Services.AddHttpLogging(o => { });
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Вставьте JWT-токен, полученный в POST /api/Authentication (без префикса Bearer)"
+    });
+
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+    });
+});
 builder.Services.AddControllers();
 
 builder.Services.AddDbContextPool<MinXDbContext>(option =>
@@ -45,6 +62,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddScoped<IUserQueryRepository, UserQueryRepository>();
 builder.Services.AddScoped<IUserCommandRepository, UserCommandRepository>();
 builder.Services.AddScoped<ITokenProvider, JwtTokenProvider>();
+
+builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
+builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 
 var app = builder.Build();
 

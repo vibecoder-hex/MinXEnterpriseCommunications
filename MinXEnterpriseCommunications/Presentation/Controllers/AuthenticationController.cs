@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using MinXEnterpriseCommunications.Presentation.Models;
+using MinXEnterpriseCommunications.Application.Interfaces;
+using MinXEnterpriseCommunications.Application.Models;
+using MinXEnterpriseCommunications.Application;
 
 namespace MinXEnterpriseCommunications.Presentation.Controllers;
 
@@ -7,9 +9,23 @@ namespace MinXEnterpriseCommunications.Presentation.Controllers;
 [Route("api/[controller]")]
 public class AuthenticationController : ControllerBase
 {
-    [HttpPost]
-    public IActionResult Login([FromBody] LoginDto loginDto)
+    private readonly IAuthenticationService _authService;
+
+    public AuthenticationController(IAuthenticationService authService)
     {
-        return Ok(loginDto);
+        _authService = authService;
+    }
+    
+    [HttpPost]
+    public async Task<IActionResult> Login([FromBody] LoginDto dto)
+    {
+        var loginResult = await _authService.Login(dto);
+        return loginResult switch
+        {
+            string token => Ok(new { Token = token }),
+            UserNotFound userNotFound => NotFound(new { Error = $"{userNotFound.Error} {userNotFound}" }),
+            IncorrectPassword incorrectPassword => NotFound(new { Error = incorrectPassword.Error }),
+            _ => BadRequest("Unknown error")
+        };
     }
 }

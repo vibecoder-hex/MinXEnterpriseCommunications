@@ -3,13 +3,9 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 using MinXEnterpriseCommunications.Domain.Models;
+using MinXEnterpriseCommunications.Application.Interfaces;
 
 namespace MinXEnterpriseCommunications.Infrastructure.Authentication;
-
-public interface ITokenProvider
-{
-    string GetToken(User user);
-}
 
 public class JwtTokenProvider : ITokenProvider
 {

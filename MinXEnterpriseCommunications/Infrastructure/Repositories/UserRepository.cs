@@ -1,18 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using MinXEnterpriseCommunications.Domain.Models;
+using MinXEnterpriseCommunications.Application.Models;
+using MinXEnterpriseCommunications.Application.Interfaces;
 
 namespace MinXEnterpriseCommunications.Infrastructure.Repositories;
-
-public interface IUserQueryRepository
-{
-    Task<User?> GetUserByUsername(string username);
-}
-
-public interface IUserCommandRepository
-{
-    Task AddUser(User user);
-    Task SaveChanges();
-}
 
 public class UserQueryRepository : IUserQueryRepository
 {
@@ -27,7 +18,23 @@ public class UserQueryRepository : IUserQueryRepository
     {
         return await _dbContext.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(user => user.Username == username);
+            .Where(user => user.Username == username)
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task<UserProfileDto?> GetUserProfileDataByUsername(string username)
+    {
+        return await _dbContext.Users
+            .AsNoTracking()
+            .Where(user => user.Username == username)
+            .Select(user => new UserProfileDto(
+                user.Username,
+                user.Email,
+                user.Role,
+                user.PhoneNumber,
+                user.MediaUrl
+                ))
+            .FirstOrDefaultAsync();
     }
 }
 

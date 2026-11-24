@@ -14,6 +14,11 @@ namespace MinXEnterpriseCommunications.Migrations;
 [DbContext(typeof(MinXDbContext))]
 partial class MinXDbContextModelSnapshot : ModelSnapshot
 {
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261122195411_renamed enum fields";
+
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
@@ -43,7 +48,8 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("media_url");
 
                 b.Property<ChatType>("Type")
-                    .HasColumnType("chat_type");
+                    .HasColumnType("chat_type")
+                    .HasColumnName("type");
 
                 b.HasKey("ChatUuid")
                     .HasName("chat_pkey");
@@ -102,7 +108,8 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("sending_time");
 
                 b.Property<MessageStatus>("Status")
-                    .HasColumnType("message_status");
+                    .HasColumnType("message_status")
+                    .HasColumnName("status");
 
                 b.Property<string>("Text")
                     .IsRequired()
@@ -152,10 +159,12 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("register_date");
 
                 b.Property<UserRole>("Role")
-                    .HasColumnType("user_role");
+                    .HasColumnType("user_role")
+                    .HasColumnName("role");
 
                 b.Property<UserStatus>("Status")
-                    .HasColumnType("user_status");
+                    .HasColumnType("user_status")
+                    .HasColumnName("status");
 
                 b.Property<string>("Username")
                     .IsRequired()
@@ -180,21 +189,21 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MinXEnterpriseCommunications.Domain.Models.ChatMember", b =>
             {
-                b.HasOne("MinXEnterpriseCommunications.Domain.Models.Chat", "ChatUu")
+                b.HasOne("MinXEnterpriseCommunications.Domain.Models.Chat", "Chat")
                     .WithMany("ChatMembers")
                     .HasForeignKey("ChatUuid")
                     .IsRequired()
                     .HasConstraintName("fk_chat_member_chat");
 
-                b.HasOne("MinXEnterpriseCommunications.Domain.Models.User", "UserUu")
+                b.HasOne("MinXEnterpriseCommunications.Domain.Models.User", "User")
                     .WithMany("ChatMembers")
                     .HasForeignKey("UserUuid")
                     .IsRequired()
                     .HasConstraintName("fk_chat_member_user");
 
-                b.Navigation("ChatUu");
+                b.Navigation("Chat");
 
-                b.Navigation("UserUu");
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("MinXEnterpriseCommunications.Domain.Models.Message", b =>
