@@ -1,11 +1,13 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using MinXEnterpriseCommunications.Application.Interfaces;
 using MinXEnterpriseCommunications.Application.Services;
 using MinXEnterpriseCommunications.Domain.Enums;
+using MinXEnterpriseCommunications.Domain.Models;
 using MinXEnterpriseCommunications.Infrastructure;
 using MinXEnterpriseCommunications.Infrastructure.Authentication;
 using MinXEnterpriseCommunications.Infrastructure.Repositories;
@@ -59,6 +61,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IUserQueryRepository, UserQueryRepository>();
 builder.Services.AddScoped<IUserCommandRepository, UserCommandRepository>();
 builder.Services.AddScoped<ITokenProvider, JwtTokenProvider>();

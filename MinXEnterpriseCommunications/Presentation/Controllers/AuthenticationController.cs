@@ -23,8 +23,8 @@ public class AuthenticationController : ControllerBase
         return loginResult switch
         {
             string token => Ok(new { Token = token }),
-            UserNotFound userNotFound => NotFound(new { Error = $"{userNotFound.Error} {userNotFound}" }),
-            IncorrectPassword incorrectPassword => NotFound(new { Error = incorrectPassword.Error }),
+            UserNotFound userNotFound => NotFound(new { Error = $"{userNotFound.Error} {userNotFound.Username}" }),
+            IncorrectPassword incorrectPassword => BadRequest(new { Error = incorrectPassword.Error }),
             _ => BadRequest("Unknown error")
         };
     }
