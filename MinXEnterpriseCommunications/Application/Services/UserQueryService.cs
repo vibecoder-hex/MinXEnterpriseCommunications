@@ -1,17 +1,17 @@
-﻿using MinXEnterpriseCommunications.Application.Interfaces;
+using MinXEnterpriseCommunications.Application.Interfaces;
 
 namespace MinXEnterpriseCommunications.Application.Services;
 
-public class UserManagementService : IUserManagementService
+public class UserQueryService : IUserQueryService
 {
     private readonly IUserQueryRepository _userQueryRepository;
 
-    public UserManagementService(IUserQueryRepository userQueryRepository)
+    public UserQueryService(IUserQueryRepository userQueryRepository)
     {
         _userQueryRepository = userQueryRepository;
     }
 
-    public async Task<UserManagementResult> GetProfile(string username)
+    public async Task<UserQueryResult> GetProfile(string username)
     {
         var existingUser = await _userQueryRepository.GetUserProfileDataByUsername(username);
         if (existingUser == null)

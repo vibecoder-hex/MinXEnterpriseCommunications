@@ -2,7 +2,7 @@
 -- Please log an issue at https://github.com/pgadmin-org/pgadmin4/issues/new/choose if you find any bugs, including reproduction steps.
 
 CREATE TYPE user_role AS ENUM ('admin', 'user');
-CREATE TYPE user_status AS ENUM ('online', 'offline');
+CREATE TYPE user_status AS ENUM ('online', 'offline', 'blocked');
 CREATE TYPE chat_type AS ENUM ('public', 'private');
 CREATE TYPE message_status AS ENUM ('delivered', 'sent', 'read');
 

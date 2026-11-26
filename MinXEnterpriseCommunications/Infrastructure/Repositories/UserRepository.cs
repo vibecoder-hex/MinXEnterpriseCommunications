@@ -51,6 +51,12 @@ public class UserCommandRepository : IUserCommandRepository
     {
         await _dbContext.Users.AddAsync(user);
     }
+
+    public async Task<User?> GetUserForUpdate(string username)
+    {
+        return await _dbContext.Users
+            .FirstOrDefaultAsync(user => user.Username == username);
+    }
     
     public async Task SaveChanges()
     {

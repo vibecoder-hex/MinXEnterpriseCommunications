@@ -103,11 +103,13 @@ public partial class MinXDbContext : DbContext
 
             entity.ToTable("user");
 
+            entity.HasIndex(e => new { e.Username, e.Email, e.PhoneNumber },"idx_unq_user").IsUnique();
+            
+            entity.HasIndex(e => e.Username, "idx_user_unq_username").IsUnique();
+
             entity.HasIndex(e => e.Email, "idx_unq_email").IsUnique();
 
             entity.HasIndex(e => e.PhoneNumber, "idx_unq_phone_number").IsUnique();
-
-            entity.HasIndex(e => e.Username, "idx_user_unq_username").IsUnique();
 
             entity.Property(e => e.UserUuid)
                 .ValueGeneratedNever()
