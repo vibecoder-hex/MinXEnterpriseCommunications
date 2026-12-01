@@ -1,21 +1,38 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using MinXEnterpriseCommunications.Application.Interfaces;
 
 namespace MinXEnterpriseCommunications.Infrastructure;
 
 public interface IChatClient
 {
-    Task ReceiveMessage(string senderId, string message);
+    Task ReceiveMessage(string senderUsername, string message);
 }
 
+[Authorize]
 public class ChatHub : Hub<IChatClient>
 {
-    public async Task RegisterUser(string username)
+    private readonly IUserQueryRepository _userQueryRepository;
+
+    public ChatHub(IUserQueryRepository users)
     {
-        await Groups.AddToGroupAsync(Context.ConnectionId, username);
+        _userQueryRepository = users;
     }
-    
-    public async Task SendMessageToUser(string senderId, string targetUserId, string message)
+
+    public async Task SendMessageToUser(string targetUsername, string message)
     {
-        await Clients.Group(targetUserId).ReceiveMessage(senderId, message);
+        string? senderUsername = Context.User?.FindFirst(ClaimTypes.Name)?.Value;
+        if (string.IsNullOrEmpty(Context.UserIdentifier) || string.IsNullOrEmpty(senderUsername))
+            throw new HubException("The authenticated user is missing identity claims.");
+
+        if (string.IsNullOrWhiteSpace(targetUsername) || string.IsNullOrWhiteSpace(message))
+            throw new HubException("A recipient and message are required.");
+
+        var recipient = await _userQueryRepository.GetUserByUsername(targetUsername);
+        if (recipient == null)
+            throw new HubException("Recipient not found.");
+
+        await Clients.User(recipient.UserUuid.ToString()).ReceiveMessage(senderUsername, message);
     }
 }

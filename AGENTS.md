@@ -2,6 +2,11 @@
 
 Small chat/auth backend: ASP.NET Core API + Postgres, plus a console SignalR client used for manual testing.
 
+## Code style
+
+- Strictly follow the project owner's code style. Before writing or editing code, review comparable owner-written files in the same project and layer. Apply the owner's previously established style preferences when available. Explicit preferences from the owner take precedence over examples in the repository.
+- Adapt all code you generate or modify to that style, including previously generated code you touch. Match naming, formatting, declaration order, and implementation patterns. Review the diff for consistency before finishing and keep style edits within the scope of the task.
+
 ## Projects
 
 - `MinXEnterpriseCommunications/` — Web API (`net11.0`, C# 15, top-level `Program.cs`, manual DI). Folders are the layers: `Domain/` (entities, PG-mapped enums), `Application/` (interfaces, DTO records, services, `Results.cs` unions), `Infrastructure/` (EF context, repositories, JWT provider, `ChatHub`, migrations), `Presentation/Controllers/`.

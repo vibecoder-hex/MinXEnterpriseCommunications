@@ -64,6 +64,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IUserQueryRepository, UserQueryRepository>();
 builder.Services.AddScoped<IUserCommandRepository, UserCommandRepository>();
+builder.Services.AddScoped<IChatQueryRepository, ChatQueryRepository>();
+builder.Services.AddScoped<IChatCommandRepository, ChatCommandRepository>();
 builder.Services.AddScoped<ITokenProvider, JwtTokenProvider>();
 
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
@@ -76,7 +78,7 @@ app.MapControllers();
 
 app.UseHttpLogging();
 
-app.MapHub<ChatHub>("/Chat");
+app.MapHub<ChatHub>("/Chat", options => options.CloseOnAuthenticationExpiration = true);
 
 if (app.Environment.IsDevelopment())
 {
