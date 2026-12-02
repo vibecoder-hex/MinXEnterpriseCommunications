@@ -7,7 +7,7 @@ using MinXEnterpriseCommunications.Domain.Enums;
 namespace MinXEnterpriseCommunications.Migrations;
 
 /// <inheritdoc />
-public partial class _20261118214337_Initial : Migration
+public partial class _20261201190408_Initial : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -16,7 +16,7 @@ public partial class _20261118214337_Initial : Migration
             .Annotation("Npgsql:Enum:chat_type", "private,public")
             .Annotation("Npgsql:Enum:message_status", "delivered,read,sent")
             .Annotation("Npgsql:Enum:user_role", "admin,user")
-            .Annotation("Npgsql:Enum:user_status", "offline,online");
+            .Annotation("Npgsql:Enum:user_status", "blocked,offline,online");
 
         migrationBuilder.CreateTable(
             name: "chat",
@@ -25,7 +25,7 @@ public partial class _20261118214337_Initial : Migration
                 chat_uuid = table.Column<Guid>(type: "uuid", nullable: false),
                 creation_time = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                 media_url = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
-                Type = table.Column<ChatType>(type: "chat_type", nullable: false)
+                type = table.Column<ChatType>(type: "chat_type", nullable: false)
             },
             constraints: table =>
             {
@@ -39,8 +39,8 @@ public partial class _20261118214337_Initial : Migration
                 user_uuid = table.Column<Guid>(type: "uuid", nullable: false),
                 username = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
                 email = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
-                Role = table.Column<UserRole>(type: "user_role", nullable: false),
-                Status = table.Column<UserStatus>(type: "user_status", nullable: false),
+                role = table.Column<UserRole>(type: "user_role", nullable: false),
+                status = table.Column<UserStatus>(type: "user_status", nullable: false),
                 phone_number = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                 password_hash = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: false),
                 register_date = table.Column<DateOnly>(type: "date", nullable: false),
@@ -80,7 +80,7 @@ public partial class _20261118214337_Initial : Migration
             {
                 message_uuid = table.Column<Guid>(type: "uuid", nullable: false),
                 text = table.Column<string>(type: "text", nullable: false),
-                Status = table.Column<MessageStatus>(type: "message_status", nullable: false),
+                status = table.Column<MessageStatus>(type: "message_status", nullable: false),
                 media_url = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
                 sending_time = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                 sender_uuid = table.Column<Guid>(type: "uuid", nullable: false),
@@ -141,6 +141,12 @@ public partial class _20261118214337_Initial : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
+            name: "idx_unq_user",
+            table: "user",
+            columns: new[] { "username", "email", "phone_number" },
+            unique: true);
+
+        migrationBuilder.CreateIndex(
             name: "idx_user_unq_username",
             table: "user",
             column: "username",
@@ -166,6 +172,6 @@ public partial class _20261118214337_Initial : Migration
             .OldAnnotation("Npgsql:Enum:chat_type", "private,public")
             .OldAnnotation("Npgsql:Enum:message_status", "delivered,read,sent")
             .OldAnnotation("Npgsql:Enum:user_role", "admin,user")
-            .OldAnnotation("Npgsql:Enum:user_status", "offline,online");
+            .OldAnnotation("Npgsql:Enum:user_status", "blocked,offline,online");
     }
 }

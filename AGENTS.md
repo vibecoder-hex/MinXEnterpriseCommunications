@@ -1,6 +1,6 @@
 # MinXEnterpriseCommunications
 
-Small chat/auth backend: ASP.NET Core API + Postgres, plus a console SignalR client used for manual testing.
+Small chat/auth application with an ASP.NET Core API, Postgres, and a Vue web client.
 
 ## Code style
 
@@ -9,8 +9,8 @@ Small chat/auth backend: ASP.NET Core API + Postgres, plus a console SignalR cli
 
 ## Projects
 
-- `MinXEnterpriseCommunications/` — Web API (`net11.0`, C# 15, top-level `Program.cs`, manual DI). Folders are the layers: `Domain/` (entities, PG-mapped enums), `Application/` (interfaces, DTO records, services, `Results.cs` unions), `Infrastructure/` (EF context, repositories, JWT provider, `ChatHub`, migrations), `Presentation/Controllers/`.
-- `MinXClient/` — console SignalR client, still `net10.0`; the solution needs the .NET 11 SDK (web project is `net11.0`).
+- `MinXEnterpriseCommunications/` — Web API (`net11.0`, .NET 11 SDK, C# 15, top-level `Program.cs`, manual DI). Folders are the layers: `Domain/` (entities, PG-mapped enums), `Application/` (interfaces, DTO records, services, `Results.cs` unions), `Infrastructure/` (EF context, repositories, JWT provider, `ChatHub`, migrations), `Presentation/Controllers/`.
+- `WebClient/` — Vue 3 frontend with TypeScript, Vite, and Vue Router. `src/main.ts` mounts `App.vue` and registers `src/router/index.ts`. The current scaffold renders the starter page and runs independently of the API.
 - `SQLFiles/` — `DDLScript.sql` (schema + PG enum types) and `DataScript.sql` (generated seed data).
 
 ## Commands
@@ -20,10 +20,18 @@ dotnet build MinXEnterpriseCommunications.sln
 dotnet run --project MinXEnterpriseCommunications --launch-profile http   # http://localhost:5212, Swagger in Development
 docker compose -f compose.dev.yaml up -d                                  # Postgres only, host port 5433
 docker compose -f compose.prod.yaml up --build                            # API image on :8080
-dotnet run --project MinXClient                                           # needs API on :8080 (Docker), not :5212
 ```
 
-- Tests live in `MinXTests/` (xunit + Moq, project references the web project): `dotnet test MinXTests`. There are no CI workflows, lint/format config, or `Directory.Build.props`; `dotnet build` + `dotnet test` are the verification.
+Run the frontend commands from `WebClient/` with Node.js `^22.18.0 || >=24.12.0` as specified in `package.json`.
+
+```bash
+npm ci              # install dependencies from package-lock.json
+npm run dev         # start the Vite development server
+npm run build       # type-check and build for production
+```
+
+- Frontend linting uses Oxlint and ESLint, and formatting uses Prettier. `npm run lint` applies lint fixes and `npm run format` rewrites files under `src/`.
+- Backend tests live in `MinXTests/` (xunit + Moq, project references the web project). Verify backend changes with `dotnet build MinXEnterpriseCommunications.sln` and `dotnet test MinXTests`.
 - `Application` unions (`AuthenticationResult`, `UserManagementResult`) box the wrapper, not the payload: assert with `Assert.IsType<T>(result.Value)`, never `Assert.IsType<T>(result)`.
 - EF CLI: `dotnet ef migrations list --project MinXEnterpriseCommunications` (needs the dev DB up). The installed tool (10.x) is older than EF runtime 11 and only prints a warning.
 
