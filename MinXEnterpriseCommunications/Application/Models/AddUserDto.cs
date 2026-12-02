@@ -1,3 +1,9 @@
-﻿namespace MinXEnterpriseCommunications.Application.Models;
+﻿using System.ComponentModel.DataAnnotations;
 
-public record AddUserDto(string Username, string Password, string PhoneNumber, string? Email = null);
+namespace MinXEnterpriseCommunications.Application.Models;
+
+public record AddUserDto(
+    [Required, StringLength(256)] string Username,
+    [Required, MinLength(8)] string Password,
+    [Required, RegularExpression(@"\+?[0-9]{7,15}")] string PhoneNumber,
+    [StringLength(512), RegularExpression(@"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+")] string? Email = null);

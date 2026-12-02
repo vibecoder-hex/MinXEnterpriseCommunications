@@ -32,7 +32,7 @@ public class UserCommandService : IUserCommandService
         {
             UserUuid = Guid.NewGuid(),
             Username = dto.Username,
-            Email = dto.Email,
+            Email = string.IsNullOrEmpty(dto.Email) ? null : dto.Email,
             Role = UserRole.User,
             Status = UserStatus.Offline,
             PhoneNumber = dto.PhoneNumber,

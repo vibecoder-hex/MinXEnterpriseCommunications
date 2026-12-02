@@ -1,48 +1,75 @@
-# WebClient
+# MinX WebClient
 
-This template should help get you started developing with Vue 3 in Vite.
+Клиент MinX на Vue 3 и TypeScript. В текущей версии доступны регистрация, вход и просмотр профиля. Разделы «Чаты», «Звонки» и «Контакты» показывают заглушки.
 
-## Recommended IDE Setup
+## Локальный запуск
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
-
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+Используйте Node.js `^22.18.0 || >=24.12.0`. Для сквозной проверки поднимите PostgreSQL и запустите API из корня репозитория.
 
 ```sh
-npm install
+docker compose -f compose.dev.yaml up -d
+dotnet run --project MinXEnterpriseCommunications --launch-profile http
 ```
 
-### Compile and Hot-Reload for Development
+Для входа и регистрации API нужна база со схемой MinX и настройки `ConnectionStrings:DefaultConnection`, `Jwt:Issuer`, `Jwt:Audience` и `Jwt:Key`. Настройки базы и JWT описаны в [корневом AGENTS.md](../AGENTS.md).
+
+В отдельном терминале из корня репозитория запустите клиент.
 
 ```sh
+cd WebClient
+npm ci
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
+Откройте адрес из вывода Vite. В режиме разработки Vite пересылает запросы `/api` в API на `http://localhost:5212`. Базовый путь клиента можно переопределить через `VITE_API_BASE_URL` в `.env.local` или в окружении сборки. При переопределении включите в значение префикс `/api`. [Настройки Vite](vite.config.ts) · [HTTP-клиент](src/infrastructure/api-client.ts)
+
+При развёртывании настройте выдачу `index.html` для клиентских маршрутов и маршрутизацию запросов `/api` к ASP.NET Core. При размещении API на другом origin потребуется настроить CORS на стороне API.
+
+## Как читать код
+
+| Точка входа | Что смотреть |
+| --- | --- |
+| [main.ts](src/main.ts) и [App.vue](src/App.vue) | Подключение роутера и глобальной темы, корневой `RouterView`. |
+| [router/index.ts](src/router/index.ts) и [ClientView.vue](src/ui/views/ClientView.vue) | Маршруты, проверка наличия токена, общий макет с меню и вложенным `RouterView`. |
+| [ui/views/](src/ui/views/) | Сценарии страниц, запросы, состояния загрузки и обработка ошибок. |
+| [ui/components/](src/ui/components/) | Формы хранят значения полей и передают данные страницам через события. Страницы передают состояние и ошибки через props. |
+| [infrastructure/](src/infrastructure/) и [domain/](src/domain/) | Общий экземпляр Axios, работа с сессией, DTO и перечисления. |
+| [theme.css](src/ui/theme.css) | Токены Tailwind для цветов, шрифта и скруглений. |
+
+Правила для компонентов и дизайн-системы собраны в [WebClient/AGENTS.md](AGENTS.md).
+
+## Маршруты и сессия
+
+| Адрес | Поведение |
+| --- | --- |
+| `/login`, `/register` | Страницы для гостя. При наличии токена роутер переводит на `/chats`. |
+| `/` | Перенаправляет на `/chats`. |
+| `/chats`, `/calls`, `/contacts` | Заглушки в общем макете клиента. |
+| `/profile` | Загружает и показывает данные текущего пользователя. |
+
+Без токена при открытии раздела клиента роутер переводит на `/login`. После успешного входа открывается исходный адрес, если роутер перенаправил пользователя с защищённого маршрута. При прямом входе открывается `/chats`. Токен хранится под ключом `minx.token` в `sessionStorage` и сохраняется при перезагрузке в той же вкладке. Выход удаляет токен и возвращает на `/login`. Проверку JWT при запросе профиля выполняет API. [Роутер](src/router/index.ts) · [Сессия](src/infrastructure/session.ts) · [Вход](src/ui/views/LoginView.vue)
+
+## Контракты API
+
+| Запрос | Что делает клиент |
+| --- | --- |
+| `POST /api/Authentication` | Отправляет `username` и `password`. Сохраняет `token` из ответа `200`, если это непустая строка. Для `400` и `404` показывает общее сообщение о неверном логине или пароле. |
+| `POST /api/User` | Отправляет `username`, `password`, `phoneNumber` и необязательный `email`. После `201` пробует войти с теми же данными. При сбое автоматического входа показывает подтверждение создания аккаунта и ссылку на вход. Для `400` сопоставляет ошибки с полями, для `409` сообщает о занятом логине. |
+| `GET /api/User/Profile` | Передаёт `Authorization: Bearer <token>` и отображает данные из `UserProfileDto`. При `401` удаляет токен и открывает `/login?expired=1`. При `404` или сбое запроса показывает ошибку и кнопку повтора. |
+
+Форма регистрации принимает логин до 256 символов, пароль от 8 символов, телефон из 7–15 цифр с необязательным `+` в начале и необязательный email до 512 символов. Формат email проверяется на клиенте и на сервере. Пустой email отправляется как `null`. Пробелы по краям логина, телефона и email удаляются при отправке. Пароль передаётся в том виде, в котором его ввели. [Форма регистрации](src/ui/components/forms/RegisterForm.vue) · [Регистрация](src/ui/views/RegisterView.vue) · [DTO API](../MinXEnterpriseCommunications/Application/Models/AddUserDto.cs)
+
+## Проверка перед ревью
+
+Запустите из `WebClient/` сборку и проверку типов. Для проверки линтерами без автоматических правок используйте следующие команды.
 
 ```sh
 npm run build
+npx --no-install oxlint .
+npx --no-install eslint .
 ```
 
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+1. В гостевой сессии откройте `/register` и проверьте ошибки полей при неверных данных. Затем зарегистрируйте новый тестовый аккаунт с пустым email. Должен открыться раздел «Чаты».
+2. Выйдите и попробуйте зарегистрировать тот же логин. Форма должна сообщить, что логин занят. Затем откройте `/profile` и проверьте перенаправление на вход. Попробуйте войти с неверным паролем, затем с верным и убедитесь, что открылся профиль.
+3. Перезагрузите профиль в той же вкладке и проверьте логин, телефон, роль и подпись «Не указана» для пустого email. Для проверки `401` подставьте заведомо неверное значение в `minx.token` в `sessionStorage` тестовой вкладки и обновите `/profile`. Должна открыться форма входа с сообщением о завершении сессии.
+4. Пройдите формы и меню клавишей Tab при ширине 320 px. Проверьте видимость фокуса и отсутствие горизонтальной прокрутки. При переходе между разделами фокус перемещается на заголовок.

@@ -22,6 +22,7 @@ public class UserController : ControllerBase
 
     [Authorize]
     [HttpGet]
+    [HttpGet("Profile")]
     public async Task<IActionResult> Profile()
     {
         string? username = HttpContext.User.FindFirst(ClaimTypes.Name)?.Value;
