@@ -72,12 +72,12 @@ onUnmounted(() => request.abort())
     v-else-if="profile"
     class="overflow-hidden rounded-panel border border-line/30 bg-surface"
   >
-    <div aria-hidden="true" class="profile-cover relative h-24 overflow-hidden bg-panel sm:h-32">
+    <div aria-hidden="true" class="profile-cover relative h-24 overflow-hidden bg-subtle sm:h-32">
       <div
-        class="absolute -top-32 -right-10 size-72 rounded-full border border-panel-accent/25 sm:right-6"
+        class="absolute -top-32 -right-10 size-72 rounded-full border border-line/25 sm:right-6"
       ></div>
       <div
-        class="absolute -top-24 -right-2 size-56 rounded-full border border-panel-accent/25 sm:right-14"
+        class="absolute -top-24 -right-2 size-56 rounded-full border border-line/25 sm:right-14"
       ></div>
     </div>
     <div class="px-5 pb-7 sm:px-8 sm:pb-8">
@@ -115,7 +115,7 @@ onUnmounted(() => request.abort())
   </article>
   <button
     type="button"
-    class="mt-4 flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-3 text-sm font-medium text-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-accent"
+    class="mt-4 flex min-h-11 cursor-pointer items-center gap-2 rounded-control bg-subtle px-3 text-sm font-medium text-ink hover:bg-action focus-visible:outline-2 focus-visible:outline-accent"
     @click="logout"
   >
     <ClientIcon name="logout" class="size-5" />
@@ -128,10 +128,10 @@ onUnmounted(() => request.abort())
   background-image:
     radial-gradient(
       circle,
-      color-mix(in srgb, var(--color-panel-accent) 24%, transparent) 1px,
+      color-mix(in srgb, var(--color-line) 24%, transparent) 1px,
       transparent 1px
     ),
-    linear-gradient(110deg, var(--color-panel), var(--color-panel-light));
+    linear-gradient(110deg, var(--color-subtle), var(--color-action));
   background-size:
     18px 18px,
     auto;

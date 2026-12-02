@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { getToken } from '@/infrastructure/session'
+import ChatsView from '@/ui/views/ChatsView.vue'
 import ClientView from '@/ui/views/ClientView.vue'
 import EmptySectionView from '@/ui/views/EmptySectionView.vue'
 import LoginView from '@/ui/views/LoginView.vue'
@@ -19,16 +20,7 @@ const router = createRouter({
       meta: { requiresAuth: true },
       children: [
         { path: '', redirect: '/chats' },
-        {
-          path: 'chats',
-          name: 'Чаты',
-          component: EmptySectionView,
-          props: {
-            icon: 'chats',
-            heading: 'Чаты в разработке',
-            description: 'Здесь появятся ваши личные и групповые переписки.',
-          },
-        },
+        { path: 'chats', name: 'Чаты', component: ChatsView },
         {
           path: 'calls',
           name: 'Звонки',

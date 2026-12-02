@@ -4,7 +4,7 @@ import minxLogo from '../assets/minx-logo.png'
 
 <template>
   <aside
-    class="login-panel relative isolate overflow-hidden bg-panel px-6 py-6 text-on-accent lg:flex lg:min-h-[calc(100dvh-2rem)] lg:flex-col lg:justify-between lg:rounded-panel lg:p-10 xl:p-14"
+    class="login-panel relative isolate overflow-hidden bg-panel px-6 py-6 text-on-panel lg:flex lg:min-h-[calc(100dvh-2rem)] lg:flex-col lg:justify-between lg:rounded-panel lg:p-10 xl:p-14"
   >
     <div class="relative flex items-center gap-3">
       <img :src="minxLogo" alt="" width="44" height="44" class="size-11" />
@@ -29,9 +29,7 @@ import minxLogo from '../assets/minx-logo.png'
       </div>
     </div>
 
-    <p class="relative mt-3 text-sm text-panel-accent lg:mt-0 lg:max-w-52 lg:text-base">
-      Корпоративный мессенджер
-    </p>
+    <p class="relative mt-3 text-sm lg:mt-0 lg:max-w-52 lg:text-base">Корпоративный мессенджер</p>
   </aside>
 </template>
 

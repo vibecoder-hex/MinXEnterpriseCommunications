@@ -1,6 +1,6 @@
 <script setup lang="ts">
 defineProps<{
-  name: 'chats' | 'calls' | 'contacts' | 'profile' | 'logout'
+  name: 'chats' | 'calls' | 'contacts' | 'profile' | 'chevron-left' | 'logout' | 'moon' | 'sun'
 }>()
 </script>
 
@@ -32,6 +32,17 @@ defineProps<{
     <template v-else-if="name === 'profile'">
       <circle cx="12" cy="7.5" r="3.7" />
       <path d="M4.5 20a7.5 7.5 0 0 1 15 0z" />
+    </template>
+    <path v-else-if="name === 'chevron-left'" d="m15 6-6 6 6 6" />
+    <path
+      v-else-if="name === 'moon'"
+      d="M20.5 15.1A8.8 8.8 0 0 1 8.9 3.5a8.8 8.8 0 1 0 11.6 11.6z"
+    />
+    <template v-else-if="name === 'sun'">
+      <circle cx="12" cy="12" r="4" />
+      <path
+        d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"
+      />
     </template>
     <template v-else>
       <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m5-13 5 5-5 5m-6-5h11" />

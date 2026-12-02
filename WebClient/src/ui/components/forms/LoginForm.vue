@@ -46,7 +46,7 @@ function submit() {
         <button
           type="button"
           aria-controls="password"
-          class="m-1 cursor-pointer rounded-control px-3 text-sm font-medium text-accent hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+          class="m-1 cursor-pointer rounded-control bg-subtle px-3 text-sm font-medium text-ink hover:bg-action focus-visible:outline-2 focus-visible:outline-accent"
           @click="showPassword = !showPassword"
         >
           {{ showPassword ? 'Скрыть' : 'Показать' }}
