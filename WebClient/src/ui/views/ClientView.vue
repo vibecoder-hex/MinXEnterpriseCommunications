@@ -17,9 +17,9 @@ const sections = [
   { path: '/profile', label: 'Профиль', icon: 'profile' },
 ] as const
 
-// Переносим фокус после обновления заголовка раздела в DOM.
+// Переносим фокус на заголовок после смены содержимого раздела.
 watch(
-  () => route.path,
+  () => route.fullPath,
   () => heading.value?.focus(),
   { flush: 'post' },
 )
