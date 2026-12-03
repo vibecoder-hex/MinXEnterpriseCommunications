@@ -4,7 +4,6 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import minxLogo from '@/ui/assets/minx-logo.png'
 import ClientIcon from '@/ui/components/ClientIcon.vue'
-import { isDarkTheme, toggleTheme } from '@/ui/theme'
 
 const route = useRoute()
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
@@ -27,7 +26,7 @@ watch(
 
 <template>
   <div
-    class="relative min-h-dvh md:grid md:grid-cols-[var(--menu-width)_minmax(0,1fr)] md:gap-4 md:p-4 motion-safe:md:transition-[grid-template-columns]"
+    class="min-h-dvh md:grid md:grid-cols-[var(--menu-width)_minmax(0,1fr)] md:gap-4 md:p-4 motion-safe:md:transition-[grid-template-columns]"
     :class="
       isMenuCollapsed ? 'md:[--menu-width:5rem]' : 'md:[--menu-width:15rem] lg:[--menu-width:17rem]'
     "
@@ -84,17 +83,6 @@ watch(
         </RouterLink>
       </nav>
     </aside>
-
-    <button
-      type="button"
-      class="absolute top-2 right-5 grid size-11 cursor-pointer place-items-center rounded-control border border-line bg-action text-ink transition-colors hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-panel-accent md:top-13 md:right-7 md:focus-visible:outline-accent lg:right-12"
-      aria-label="Тёмная тема"
-      :aria-pressed="isDarkTheme"
-      :title="isDarkTheme ? 'Включить светлую тему' : 'Включить тёмную тему'"
-      @click="toggleTheme"
-    >
-      <ClientIcon :name="isDarkTheme ? 'sun' : 'moon'" class="size-5" />
-    </button>
 
     <main
       class="mx-auto w-full max-w-6xl px-4 pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-7 md:py-9 lg:px-12"
