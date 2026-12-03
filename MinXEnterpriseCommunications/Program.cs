@@ -85,6 +85,10 @@ app.MapHub<ChatHub>("/Chat", options => options.CloseOnAuthenticationExpiration 
 
 if (app.Environment.IsDevelopment())
 {
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<MinXDbContext>();
+    await dbContext.Database.MigrateAsync();
+
     app.UseSwagger();
     app.UseSwaggerUI();
 }

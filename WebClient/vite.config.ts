@@ -15,7 +15,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:5212',
+      '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:5212',
     },
   },
 })
