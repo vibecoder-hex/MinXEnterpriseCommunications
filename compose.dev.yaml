@@ -35,31 +35,5 @@ services:
       db:
         condition: service_healthy
 
-  webclient:
-    build:
-      context: .
-      dockerfile: WebClient/Dockerfile.dev
-    environment:
-      API_PROXY_TARGET: http://minx_api:8080
-    ports:
-      - "80:5173"
-    depends_on:
-      - minx_api
-    develop:
-      watch:
-        - action: sync
-          path: ./WebClient
-          target: /app
-          ignore:
-            - .env*
-            - dist/
-            - node_modules/
-            - package.json
-            - package-lock.json
-        - action: rebuild
-          path: ./WebClient/package.json
-        - action: rebuild
-          path: ./WebClient/package-lock.json
-
 volumes:
   minx_db:
