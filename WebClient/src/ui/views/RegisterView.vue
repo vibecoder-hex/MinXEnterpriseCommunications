@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { isAxiosError } from 'axios'
 import { nextTick, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import type { AddUserDto } from '@/domain/models/add-user-dto'
-import { apiClient } from '@/infrastructure/api-client'
+import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
+import { registerUser } from '@/infrastructure/http/requests/user-requests'
 import { startSession } from '@/infrastructure/session'
 import LoginBrandPanel from '@/ui/components/LoginBrandPanel.vue'
 import RegisterForm from '@/ui/components/forms/RegisterForm.vue'
@@ -51,9 +51,7 @@ async function register(user: AddUserDto) {
   isSubmitting.value = true
 
   try {
-    const { status } = await apiClient.post('/User', user)
-
-    if (status !== 201) {
+    if (!(await registerUser(user))) {
       error.value = 'Сервер вернул некорректный ответ.'
       return
     }
@@ -66,25 +64,25 @@ async function register(user: AddUserDto) {
       return
     }
   } catch (requestError) {
-    const response = isAxiosError<{
-      errors?: Record<string, string[]>
-      error?: { error?: string }
-    }>(requestError)
-      ? requestError.response
-      : undefined
+    const httpError = requestError instanceof HttpError ? requestError : undefined
 
-    if (response?.status === 409) {
+    if (httpError?.status === HttpStatusCode.Conflict) {
       fieldErrors.value.username = 'Этот логин уже занят.'
-    } else if (response?.status === 400) {
+    } else if (httpError?.status === HttpStatusCode.BadRequest) {
+      const data = (httpError.data ?? {}) as {
+        errors?: Record<string, string[]>
+        error?: { error?: string }
+      }
+
       // Поддерживаем ключи ошибок в PascalCase и camelCase.
       for (const field of Object.keys(validationMessages) as (keyof AddUserDto)[]) {
         const name = field.charAt(0).toUpperCase() + field.slice(1)
-        if (response.data?.errors?.[name]?.length || response.data?.errors?.[field]?.length)
+        if (data.errors?.[name]?.length || data.errors?.[field]?.length)
           fieldErrors.value[field] = validationMessages[field]
       }
 
       // Сервис возвращает ошибку пароля отдельно от ошибок модели.
-      if (typeof response.data?.error?.error === 'string')
+      if (typeof data.error?.error === 'string')
         fieldErrors.value.password = validationMessages.password
       if (!Object.keys(fieldErrors.value).length)
         error.value = 'Проверьте данные в форме и попробуйте ещё раз.'

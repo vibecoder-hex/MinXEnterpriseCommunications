@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { isAxiosError } from 'axios'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { UserRole } from '@/domain/enums/user'
 import type { UserProfileDto } from '@/domain/models/user-profile-dto'
-import { apiClient } from '@/infrastructure/api-client'
+import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
+import { getProfile } from '@/infrastructure/http/requests/user-requests'
 import { endSession, getToken } from '@/infrastructure/session'
 import PrimaryButton from '@/ui/components/buttons/PrimaryButton.vue'
 import ClientIcon from '@/ui/components/ClientIcon.vue'
@@ -22,22 +22,19 @@ async function loadProfile() {
   isLoading.value = true
 
   try {
-    const { data } = await apiClient.get<UserProfileDto>('/User/Profile', {
-      headers: { Authorization: `Bearer ${getToken()}` },
-      signal: request.signal,
-    })
-    profile.value = data
+    profile.value = await getProfile(getToken(), request.signal)
   } catch (requestError) {
     if (request.signal.aborted) return
 
-    const status = isAxiosError(requestError) ? requestError.response?.status : undefined
-    if (status === 401) {
+    const status = requestError instanceof HttpError ? requestError.status : undefined
+    if (status === HttpStatusCode.Unauthorized) {
       endSession()
       await router.replace({ path: '/login', query: { expired: '1' } })
       return
     }
 
-    error.value = status === 404 ? 'Профиль не найден.' : 'Не удалось загрузить профиль.'
+    error.value =
+      status === HttpStatusCode.NotFound ? 'Профиль не найден.' : 'Не удалось загрузить профиль.'
   } finally {
     isLoading.value = false
   }

@@ -38,7 +38,7 @@ MinX — проект корпоративного мессенджера для
 
 ## Запуск в режиме разработки
 
-Установите Docker с Compose. [compose.dev.yaml](compose.dev.yaml) запускает PostgreSQL, ASP.NET Core API в режиме Development и веб-клиент Vite.
+Установите Docker с Compose и Node.js `^22.18.0 || >=24.12.0`. [compose.dev.yaml](compose.dev.yaml) запускает только PostgreSQL и ASP.NET Core API в режиме Development. Веб-клиент запускается отдельно на хосте через Vite.
 
 Создайте файл `.env` в корне проекта. Замените значение `JWT_KEY` случайным ключом длиной не менее 32 байт. Храните `.env` вне коммитов.
 
@@ -51,29 +51,31 @@ JWT_KEY=<случайный ключ>
 
 Compose формирует строку подключения к PostgreSQL из `DB_USER`, `DB_PASSWORD` и `DB_NAME` и передаёт API параметры JWT через переменные окружения. Для `JWT_ISSUER` и `JWT_AUDIENCE` используются значения `minx-dev` и `minx-dev-client`, если в `.env` не указаны свои.
 
-Запустите стек из корня репозитория.
+Запустите PostgreSQL и API из корня репозитория.
 
 ```sh
 docker compose -f compose.dev.yaml up -d --build
 ```
 
+В отдельном терминале из корня репозитория запустите веб-клиент.
+
+```sh
+cd WebClient
+npm ci
+npm run dev
+```
+
 | Сервис | Адрес с хоста |
 | --- | --- |
-| Веб-клиент | [http://localhost](http://localhost) |
+| Веб-клиент | [http://localhost:5173](http://localhost:5173) по умолчанию; если порт занят, используйте адрес из вывода Vite |
 | API | [Swagger UI](http://localhost:8080/swagger/index.html) и [проверка доступности](http://localhost:8080/health) |
 | PostgreSQL | `localhost:5433` |
 
-Vite проксирует запросы к `/api` в контейнер API. Маршруты и сценарии проверки описаны в [README клиента](WebClient/README.md).
+Vite проксирует `/api` на `http://localhost:8080`, включая WebSocket для SignalR. Маршруты и сценарии проверки описаны в [README клиента](WebClient/README.md).
 
 После запуска PostgreSQL API применяет миграции EF Core. Если схема уже была создана SQL-скриптом или старой миграцией, перед запуском проверьте её и таблицу `__EFMigrationsHistory`. Данные PostgreSQL сохраняются в томе Compose между запусками.
 
-Для разработки веб-клиента включите синхронизацию исходников с контейнером и пересборку при изменении зависимостей.
-
-```sh
-docker compose -f compose.dev.yaml watch --no-up webclient
-```
-
-После изменений в API выполните `docker compose -f compose.dev.yaml up -d --build minx_api`. Для остановки стека выполните `docker compose -f compose.dev.yaml down`.
+После изменений в API выполните `docker compose -f compose.dev.yaml up -d --build minx_api`. Чтобы остановить веб-клиент, нажмите `Ctrl+C` в терминале Vite. Для остановки API и PostgreSQL выполните `docker compose -f compose.dev.yaml down`.
 
 ## Основные точки входа
 
@@ -82,7 +84,7 @@ docker compose -f compose.dev.yaml watch --no-up webclient
 | `POST /api/User` | Регистрация пользователя. |
 | `POST /api/Authentication` | Вход по логину и паролю, выдача JWT. |
 | `GET /api/User/Profile` | Профиль текущего пользователя. Требуется Bearer-токен. |
-| `/Chat` | SignalR-хаб для адресной доставки сообщений. Требуется Bearer-токен. |
+| `/api/Chat` | SignalR-хаб для адресной доставки сообщений. Требуется Bearer-токен. |
 | `GET /health` | Публичная проверка доступности API. |
 
 ## Сборка и тесты на хосте

@@ -13,6 +13,8 @@ using MinXEnterpriseCommunications.Infrastructure;
 using MinXEnterpriseCommunications.Infrastructure.Authentication;
 using MinXEnterpriseCommunications.Infrastructure.Repositories;
 
+const string chatHubPath = "/api/Chat";
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSignalR();
@@ -62,6 +64,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"] ?? "")),
             ValidateIssuerSigningKey = true
         };
+
+        jwtOptions.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                // Browser WebSocket and Server-Sent Events requests cannot set the Authorization header.
+                if (context.Request.Path.StartsWithSegments(chatHubPath) &&
+                    !context.Request.Headers.ContainsKey("Authorization"))
+                    context.Token = context.Request.Query["access_token"].ToString();
+
+                return Task.CompletedTask;
+            }
+        };
     });
 
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
@@ -81,7 +96,7 @@ app.MapControllers();
 
 app.UseHttpLogging();
 
-app.MapHub<ChatHub>("/Chat", options => options.CloseOnAuthenticationExpiration = true);
+app.MapHub<ChatHub>(chatHubPath, options => options.CloseOnAuthenticationExpiration = true);
 
 if (app.Environment.IsDevelopment())
 {

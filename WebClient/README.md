@@ -21,9 +21,9 @@ npm ci
 npm run dev
 ```
 
-Откройте адрес из вывода Vite. В режиме разработки Vite пересылает запросы `/api` в API на `http://localhost:5212`. Базовый путь клиента можно переопределить через `VITE_API_BASE_URL` в `.env.local` или в окружении сборки. При переопределении включите в значение префикс `/api`. [Настройки Vite](vite.config.ts) · [HTTP-клиент](src/infrastructure/api-client.ts)
+Откройте адрес из вывода Vite. В режиме разработки Vite проксирует `/api` на `http://localhost:8080`. Если API запущен через `dotnet run` с профилем `http`, задайте `API_PROXY_TARGET=http://localhost:5212` в окружении Vite. Базовый путь можно переопределить через `VITE_API_BASE_URL` в `.env.local` или в окружении сборки. Он должен включать префикс `/api` и используется как для HTTP-запросов, так и для подключения SignalR. [Настройки Vite](vite.config.ts) · [HTTP-клиент](src/infrastructure/http/api-client.ts)
 
-При развёртывании настройте выдачу `index.html` для клиентских маршрутов и маршрутизацию запросов `/api` к ASP.NET Core. При размещении API на другом origin потребуется настроить CORS на стороне API.
+При развёртывании настройте выдачу `index.html` для клиентских маршрутов и проксирование `/api` к ASP.NET Core. Для `/api/Chat` прокси должен поддерживать WebSocket. При размещении API на другом origin потребуется настроить CORS на стороне API.
 
 ## Как читать код
 
@@ -31,9 +31,11 @@ npm run dev
 | --- | --- |
 | [main.ts](src/main.ts) и [App.vue](src/App.vue) | Подключение роутера и глобальной темы, корневой `RouterView`. |
 | [router/index.ts](src/router/index.ts) и [ClientView.vue](src/ui/views/ClientView.vue) | Маршруты, проверка наличия токена, общий макет с меню и вложенным `RouterView`. |
-| [ui/views/](src/ui/views/) | Сценарии страниц, запросы, состояния загрузки и обработка ошибок. |
+| [ui/views/](src/ui/views/) | Сценарии страниц, состояния загрузки и обработка ошибок. |
 | [ui/components/](src/ui/components/) | Формы хранят значения полей и передают данные страницам через события. Страницы передают состояние и ошибки через props. |
-| [infrastructure/](src/infrastructure/) и [domain/](src/domain/) | Общий экземпляр Axios, работа с сессией, DTO и перечисления. |
+| [infrastructure/http/](src/infrastructure/http/) | Общий экземпляр Axios, обработка ошибок ответа и [запросы к API](src/infrastructure/http/requests/). |
+| [signalr-client.ts](src/infrastructure/signalr/signalr-client.ts) | Подключение к `/api/Chat` с JWT текущей сессии. Не запускается автоматически и пока не подключено к страницам. |
+| [session.ts](src/infrastructure/session.ts) и [domain/](src/domain/) | Работа с сессией, DTO и перечисления. |
 | [theme.css](src/ui/theme.css) | Токены Tailwind для цветов, шрифта и скруглений. |
 
 Правила для компонентов и дизайн-системы собраны в [WebClient/AGENTS.md](AGENTS.md).

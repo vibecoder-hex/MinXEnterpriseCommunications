@@ -1,5 +1,5 @@
 import type { LoginDto } from '@/domain/models/login-dto'
-import { apiClient } from './api-client'
+import { authenticate } from './http/requests/authentication-requests'
 
 // sessionStorage сохраняет токен при перезагрузке в той же вкладке.
 const tokenKey = 'minx.token'
@@ -8,15 +8,12 @@ export function getToken() {
   return sessionStorage.getItem(tokenKey)
 }
 
-export async function startSession({ username, password }: LoginDto) {
-  const { data } = await apiClient.post<{ token: string }>('/Authentication', {
-    username,
-    password,
-  })
+export async function startSession(credentials: LoginDto) {
+  const token = await authenticate(credentials)
 
-  if (typeof data?.token !== 'string' || !data.token) return false
+  if (typeof token !== 'string' || !token) return false
 
-  sessionStorage.setItem(tokenKey, data.token)
+  sessionStorage.setItem(tokenKey, token)
   return true
 }
 

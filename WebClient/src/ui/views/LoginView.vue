@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { isAxiosError } from 'axios'
 import { ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import type { LoginDto } from '@/domain/models/login-dto'
+import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
 import { startSession } from '@/infrastructure/session'
 import LoginBrandPanel from '@/ui/components/LoginBrandPanel.vue'
 import LoginForm from '@/ui/components/forms/LoginForm.vue'
@@ -28,9 +28,9 @@ async function login(credentials: LoginDto) {
     // Возвращаем пользователя к исходному адресу вместе с параметрами и якорем.
     await router.replace(route.redirectedFrom?.fullPath || '/chats')
   } catch (requestError) {
-    const status = isAxiosError(requestError) ? requestError.response?.status : undefined
+    const status = requestError instanceof HttpError ? requestError.status : undefined
     error.value =
-      status === 400 || status === 404
+      status === HttpStatusCode.BadRequest || status === HttpStatusCode.NotFound
         ? 'Неверный логин или пароль.'
         : 'Не удалось войти. Попробуйте ещё раз.'
   } finally {
