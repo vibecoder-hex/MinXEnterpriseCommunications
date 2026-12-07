@@ -12,6 +12,7 @@
   --color-accent: var(--color-ink);
   --color-action: light-dark(#d6d6d6, #383838);
   --color-action-hover: light-dark(#c6c6c6, #484848);
+  --color-message-outgoing: light-dark(#cdeed9, #23523f);
   --color-error: light-dark(#a3292d, #ff9b9e);
   --color-panel: light-dark(#194438, #12271f);
   --color-panel-light: light-dark(#27624e, #244237);

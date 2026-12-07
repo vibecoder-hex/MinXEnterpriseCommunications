@@ -1,6 +1,18 @@
 <script setup lang="ts">
 defineProps<{
-  name: 'chats' | 'calls' | 'contacts' | 'profile' | 'chevron-left' | 'logout' | 'moon' | 'sun'
+  name:
+    | 'chats'
+    | 'calls'
+    | 'contacts'
+    | 'profile'
+    | 'chevron-left'
+    | 'logout'
+    | 'moon'
+    | 'sun'
+    | 'attachment'
+    | 'media'
+    | 'document'
+    | 'send'
 }>()
 </script>
 
@@ -44,6 +56,20 @@ defineProps<{
         d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"
       />
     </template>
+    <path
+      v-else-if="name === 'attachment'"
+      d="m8.5 13.5 6-6a2.1 2.1 0 0 1 3 3l-7.5 7.5a3.9 3.9 0 0 1-5.5-5.5L12 5a5 5 0 0 1 7 7l-7 7"
+    />
+    <template v-else-if="name === 'media'">
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <circle cx="8.5" cy="9" r="1.5" />
+      <path d="m3.5 16 4-3 3.5 3 4.5-5 5 5" />
+    </template>
+    <path
+      v-else-if="name === 'document'"
+      d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zm0 0v5h5m-10 5h6m-6 4h6"
+    />
+    <path v-else-if="name === 'send'" d="m21 3-6.5 18-3.8-7.7L3 9.5zM21 3l-10.3 10.3" />
     <template v-else>
       <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m5-13 5 5-5 5m-6-5h11" />
     </template>

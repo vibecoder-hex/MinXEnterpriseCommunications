@@ -31,7 +31,7 @@ watch(
 
 <template>
   <div
-    class="min-h-dvh md:grid md:grid-cols-[var(--menu-width)_minmax(0,1fr)] md:gap-4 md:p-4 motion-safe:md:transition-[grid-template-columns]"
+    class="group/client min-h-dvh md:grid md:grid-cols-[var(--menu-width)_minmax(0,1fr)] md:gap-4 md:p-4 motion-safe:md:transition-[grid-template-columns]"
     :class="
       isMenuCollapsed ? 'md:[--menu-width:5rem]' : 'md:[--menu-width:15rem] lg:[--menu-width:17rem]'
     "
@@ -69,7 +69,7 @@ watch(
       <nav
         id="client-menu"
         aria-label="Основное меню"
-        class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 gap-1 border-t border-panel-accent/20 bg-panel px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-on-panel md:static md:mt-6 md:flex md:flex-1 md:flex-col md:gap-2 md:border-0 md:bg-transparent md:p-0"
+        class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 gap-1 border-t border-panel-accent/20 bg-panel px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-on-panel max-md:group-has-[[data-chat-detail]]/client:hidden md:static md:mt-6 md:flex md:flex-1 md:flex-col md:gap-2 md:border-0 md:bg-transparent md:p-0"
       >
         <RouterLink
           v-for="section in sections"
@@ -91,7 +91,7 @@ watch(
 
     <main
       ref="main"
-      class="mx-auto w-full max-w-6xl px-4 pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-7 md:py-9 lg:px-12"
+      class="mx-auto w-full max-w-6xl px-4 pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] max-md:has-[>[data-chat-detail]]:pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-7 md:py-9 md:has-[>[data-chat-detail]]:max-w-none md:has-[>[data-chat-detail]]:px-0 lg:px-12"
     >
       <h1
         ref="heading"
