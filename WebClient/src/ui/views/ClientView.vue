@@ -6,6 +6,7 @@ import minxLogo from '@/ui/assets/minx-logo.png'
 import ClientIcon from '@/ui/components/ClientIcon.vue'
 
 const route = useRoute()
+const main = useTemplateRef<HTMLElement>('main')
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const isMenuCollapsed = ref(false)
 
@@ -19,7 +20,11 @@ const sections = [
 // Переносим фокус на заголовок после смены содержимого раздела.
 watch(
   () => route.fullPath,
-  () => heading.value?.focus(),
+  () => {
+    const activeHeading =
+      main.value?.querySelector<HTMLElement>('[data-chat-detail] h1') ?? heading.value
+    activeHeading?.focus()
+  },
   { flush: 'post' },
 )
 </script>
@@ -85,12 +90,13 @@ watch(
     </aside>
 
     <main
+      ref="main"
       class="mx-auto w-full max-w-6xl px-4 pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-7 md:py-9 lg:px-12"
     >
       <h1
         ref="heading"
         tabindex="-1"
-        class="mb-6 text-3xl font-bold tracking-tight focus:outline-none sm:text-4xl md:mb-8"
+        class="mb-6 text-3xl font-bold tracking-tight has-[+[data-chat-detail]]:hidden focus:outline-none sm:text-4xl md:mb-8"
       >
         {{ route.name }}
       </h1>

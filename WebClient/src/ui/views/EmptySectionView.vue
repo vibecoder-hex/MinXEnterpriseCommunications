@@ -3,7 +3,7 @@ import ClientIcon from '@/ui/components/ClientIcon.vue'
 
 defineProps<{
   icon: 'chats' | 'calls' | 'contacts'
-  heading: string
+  heading?: string
   description?: string
 }>()
 </script>
@@ -15,7 +15,7 @@ defineProps<{
     <div class="mb-6 grid size-20 place-items-center rounded-panel bg-subtle text-accent">
       <ClientIcon :name="icon" class="size-9" />
     </div>
-    <h2 class="text-xl font-semibold tracking-tight sm:text-2xl">{{ heading }}</h2>
+    <h2 v-if="heading" class="text-xl font-semibold tracking-tight sm:text-2xl">{{ heading }}</h2>
     <p v-if="description" class="mt-2 max-w-80 text-sm leading-6 text-muted">{{ description }}</p>
   </section>
 </template>
