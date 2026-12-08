@@ -44,8 +44,6 @@ public partial class MinXDbContext : DbContext
 
             entity.ToTable("chat_member");
 
-            entity.HasIndex(e => e.UserUuid, "fki_fk_chat_member_user");
-
             entity.HasIndex(e => new { e.UserUuid, e.ChatUuid }, "idx_uniq_chat_members").IsUnique();
 
             entity.Property(e => e.ChatMemberUuid)

@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using MinXEnterpriseCommunications.Domain.Models;
 using MinXEnterpriseCommunications.Domain.Enums;
@@ -43,6 +44,22 @@ public class ChatCommandRepository : IChatCommandRepository
     public ChatCommandRepository(MinXDbContext dbContext)
     {
         _dbContext = dbContext;
+    }
+
+    public async Task<Guid> WithPrivateChatLock(Guid firstUserUuid, Guid secondUserUuid, Func<Task<Guid>> action)
+    {
+        if (firstUserUuid.CompareTo(secondUserUuid) > 0)
+            (firstUserUuid, secondUserUuid) = (secondUserUuid, firstUserUuid);
+
+        string lockKey = $"private_chat:{firstUserUuid}:{secondUserUuid}";
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        await _dbContext.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))");
+
+        var chatUuid = await action();
+        await transaction.CommitAsync();
+
+        return chatUuid;
     }
 
     public async Task AddChat(Chat chat)

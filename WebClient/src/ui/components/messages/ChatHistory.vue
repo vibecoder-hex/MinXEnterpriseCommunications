@@ -35,7 +35,7 @@ watch(
     role="log"
     aria-label="История сообщений"
     tabindex="0"
-    class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain rounded-t-panel bg-page focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain bg-page focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
   >
     <ol class="flex shrink-0 flex-col gap-3 p-3 sm:p-5 md:px-6">
       <li v-for="(message, index) in messages" :key="index" class="min-w-0">

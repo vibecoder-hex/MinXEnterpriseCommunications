@@ -31,7 +31,7 @@ watch(
 
 <template>
   <div
-    class="group/client min-h-dvh md:grid md:grid-cols-[var(--menu-width)_minmax(0,1fr)] md:gap-4 md:p-4 motion-safe:md:transition-[grid-template-columns]"
+    class="group/client min-h-dvh md:grid md:grid-cols-[var(--menu-width)_minmax(0,1fr)] md:gap-4 md:p-4 md:has-[>main>[data-chat-detail]]:pr-0 md:has-[>main>[data-chat-detail]]:pb-0 motion-safe:md:transition-[grid-template-columns]"
     :class="
       isMenuCollapsed ? 'md:[--menu-width:5rem]' : 'md:[--menu-width:15rem] lg:[--menu-width:17rem]'
     "
@@ -91,7 +91,7 @@ watch(
 
     <main
       ref="main"
-      class="mx-auto w-full max-w-6xl px-4 pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] max-md:has-[>[data-chat-detail]]:pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-7 md:py-9 md:has-[>[data-chat-detail]]:max-w-none md:has-[>[data-chat-detail]]:px-0 lg:px-12"
+      class="mx-auto w-full max-w-6xl px-4 pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] has-[>[data-chat-detail]]:max-w-none has-[>[data-chat-detail]]:px-0 has-[>[data-chat-detail]]:pb-0 sm:px-7 md:py-9 lg:px-12"
     >
       <h1
         ref="heading"

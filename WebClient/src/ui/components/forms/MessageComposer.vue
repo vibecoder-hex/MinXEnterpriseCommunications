@@ -42,10 +42,10 @@ function closeAttachments() {
 
 <template>
   <form
-    class="shrink-0 rounded-b-panel border-t border-line/30 bg-surface px-3 py-3 sm:px-5 sm:py-4"
+    class="shrink-0 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:pt-4 sm:pb-[calc(1rem+env(safe-area-inset-bottom))]"
     @submit.prevent="submit"
   >
-    <label :for="messageId" class="mb-2 block text-sm font-semibold">Сообщение</label>
+    <label :for="messageId" class="sr-only">Сообщение</label>
     <div class="flex items-end gap-2 sm:gap-3">
       <details
         ref="attachments"

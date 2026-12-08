@@ -98,9 +98,11 @@ async function sendMessage(text: string) {
     v-if="selectedChat"
     aria-labelledby="chat-heading"
     data-chat-detail
-    class="flex h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom))] min-h-88 min-w-0 flex-col gap-3 md:h-[calc(100dvh-6.5rem)] md:gap-5"
+    class="flex h-[calc(100dvh-5.5rem)] min-h-88 min-w-0 flex-col gap-3 md:h-[calc(100dvh-3.25rem)] md:gap-5"
   >
-    <header class="flex shrink-0 items-center gap-2 sm:gap-3 md:pr-16 lg:pr-21">
+    <header
+      class="flex shrink-0 items-center gap-2 px-4 sm:gap-3 sm:px-7 md:pr-20 md:pl-0 lg:pr-25"
+    >
       <RouterLink
         to="/chats"
         aria-current-value="false"
@@ -132,10 +134,7 @@ async function sendMessage(text: string) {
       </div>
     </header>
 
-    <div
-      :key="selectedChat.id"
-      class="flex min-h-0 flex-1 flex-col rounded-panel border border-line/30"
-    >
+    <div :key="selectedChat.id" class="flex min-h-0 flex-1 flex-col">
       <ChatHistory
         :messages="selectedChat.messages"
         :show-sender="!selectedChat.recipientUsername"

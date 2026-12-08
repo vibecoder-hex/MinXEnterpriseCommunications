@@ -10,6 +10,7 @@ public interface IChatQueryRepository
 
 public interface IChatCommandRepository
 {
+    Task<Guid> WithPrivateChatLock(Guid firstUserUuid, Guid secondUserUuid, Func<Task<Guid>> action);
     Task AddChat(Chat chat);
     Task DeleteChat(Guid chatUuid);
     Task SaveChanges();

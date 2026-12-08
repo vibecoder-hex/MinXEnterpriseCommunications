@@ -17,7 +17,7 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201190408_Initial";
+    public override string LastMigrationId => "20261207215407_DropRedundantChatMemberUserIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -75,8 +75,6 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
                     .HasName("chat_member_pkey");
 
                 b.HasIndex("ChatUuid");
-
-                b.HasIndex(new[] { "UserUuid" }, "fki_fk_chat_member_user");
 
                 b.HasIndex(new[] { "UserUuid", "ChatUuid" }, "idx_uniq_chat_members")
                     .IsUnique();
