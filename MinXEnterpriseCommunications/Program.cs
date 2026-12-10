@@ -101,12 +101,14 @@ app.MapHub<ChatHub>(chatHubPath, options => options.CloseOnAuthenticationExpirat
 
 if (app.Environment.IsDevelopment())
 {
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+else
+{
     await using var scope = app.Services.CreateAsyncScope();
     var dbContext = scope.ServiceProvider.GetRequiredService<MinXDbContext>();
     await dbContext.Database.MigrateAsync();
-
-    app.UseSwagger();
-    app.UseSwaggerUI();
 }
 
 app.UseAuthentication();
