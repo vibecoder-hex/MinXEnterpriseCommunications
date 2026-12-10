@@ -1,4 +1,5 @@
 using MinXEnterpriseCommunications.Application.Interfaces;
+using MinXEnterpriseCommunications.Application.Models;
 
 namespace MinXEnterpriseCommunications.Application.Services;
 
@@ -17,5 +18,16 @@ public class UserQueryService : IUserQueryService
         if (existingUser == null)
             return new UserNotFound(username, "Unknown user");
         return existingUser;
+    }
+
+    public async Task<UserSearchResult> SearchUsersByUsername(string username, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(username))
+            return new InvalidUserSearch("Enter a username to search for.");
+
+        var users = await _userQueryRepository.SearchUsersByUsername(username, cancellationToken);
+        return users
+            .Select(user => new UserSearchItemDto(user.UserUuid, user.Username, user.MediaUrl))
+            .ToList();
     }
 }

@@ -39,6 +39,19 @@ public class UserController : ControllerBase
         return Unauthorized("User does not found in http context");
     }
 
+    [Authorize]
+    [HttpGet("/api/SearchUsers")]
+    public async Task<IActionResult> SearchUsers([FromQuery] string username, CancellationToken cancellationToken)
+    {
+        var searchResult = await _userQueryService.SearchUsersByUsername(username, cancellationToken);
+        return searchResult switch
+        {
+            List<UserSearchItemDto> users => Ok(users),
+            InvalidUserSearch invalidSearch => BadRequest(new { Error = invalidSearch.Error }),
+            _ => BadRequest("Unknown error")
+        };
+    }
+
     [HttpPost]
     public async Task<IActionResult> AddUser([FromBody] AddUserDto dto)
     {

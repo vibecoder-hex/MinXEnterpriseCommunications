@@ -7,6 +7,7 @@ public interface IUserQueryRepository
 {
     Task<UserProfileDto?> GetUserProfileDataByUsername(string username);
     Task<User?> GetUserByUsername(string username);
+    Task<List<User>> SearchUsersByUsername(string username, CancellationToken cancellationToken = default);
 }
 
 public interface IUserCommandRepository

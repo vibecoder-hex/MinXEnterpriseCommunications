@@ -1,3 +1,5 @@
+export const privateChatIdPrefix = 'user:'
+
 export interface ChatMessage {
   text: string
   sentAt: Date

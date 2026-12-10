@@ -100,7 +100,11 @@ watch(
       >
         {{ route.name }}
       </h1>
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <KeepAlive include="ChatsView">
+          <component :is="Component" />
+        </KeepAlive>
+      </RouterView>
     </main>
   </div>
 </template>

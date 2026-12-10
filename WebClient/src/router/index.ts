@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { getToken } from '@/infrastructure/session'
 import ChatsView from '@/ui/views/ChatsView.vue'
 import ClientView from '@/ui/views/ClientView.vue'
+import ContactsView from '@/ui/views/ContactsView.vue'
 import EmptySectionView from '@/ui/views/EmptySectionView.vue'
 import LoginView from '@/ui/views/LoginView.vue'
 import ProfileView from '@/ui/views/ProfileView.vue'
@@ -31,12 +32,7 @@ const router = createRouter({
             description: 'Здесь появится история ваших звонков.',
           },
         },
-        {
-          path: 'contacts',
-          name: 'Контакты',
-          component: EmptySectionView,
-          props: { icon: 'contacts', heading: 'Контактов пока нет' },
-        },
+        { path: 'contacts', name: 'Контакты', component: ContactsView },
         { path: 'profile', name: 'Профиль', component: ProfileView },
       ],
     },

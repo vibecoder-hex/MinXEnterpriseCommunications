@@ -2,16 +2,19 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
-import type { Chat } from '@/domain/models/chat'
+import { privateChatIdPrefix, type Chat } from '@/domain/models/chat'
 import { createChatClient } from '@/infrastructure/signalr/signalr-client'
 import ClientIcon from '@/ui/components/ClientIcon.vue'
 import MessageComposer from '@/ui/components/forms/MessageComposer.vue'
 import ChatHistory from '@/ui/components/messages/ChatHistory.vue'
-import { demoChats } from '@/ui/data/demo-chats'
+import EmptySectionView from './EmptySectionView.vue'
 
 const route = useRoute()
-const chats = ref(demoChats.map(createChat))
-const selectedChat = computed(() => chats.value.find((chat) => chat.id === route.query.chat))
+// Храним переписку только в памяти страницы: хаб не загружает историю.
+const chats = ref<ReturnType<typeof createChat>[]>([])
+const selectedChatId = computed(() => (route.path === '/chats' ? route.query.chat : undefined))
+const selectedChat = computed(() => chats.value.find((chat) => chat.id === selectedChatId.value))
+// Используем последнее сообщение для превью и сортировки, не меняя исходный список.
 const chatList = computed(() =>
   chats.value
     .map((chat) => ({ chat, lastMessage: chat.messages.at(-1) }))
@@ -26,6 +29,17 @@ const timeFormatter = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute
 const chatClient = createChatClient(receiveMessage)
 
 watch(
+  selectedChatId,
+  (chatId) => {
+    if (typeof chatId !== 'string' || !chatId.startsWith(privateChatIdPrefix)) return
+
+    const username = chatId.slice(privateChatIdPrefix.length)
+    if (username.trim()) getOrCreatePrivateChat(username)
+  },
+  { immediate: true },
+)
+
+watch(
   selectedChat,
   (chat) => {
     if (chat) chat.unreadCount = 0
@@ -34,7 +48,7 @@ watch(
 )
 
 onMounted(() => {
-  // Тестовая история доступна без подключения. При отправке клиент попробует подключиться снова.
+  // Не блокируем интерфейс при ошибке подключения: при отправке клиент попробует снова.
   void chatClient.connect().catch(() => undefined)
 })
 onUnmounted(() => {
@@ -42,6 +56,7 @@ onUnmounted(() => {
 })
 
 function createChat(chat: Chat) {
+  // Черновик и состояние отправки храним отдельно для каждого чата.
   return { ...chat, messages: [...chat.messages], draft: '', error: '', isSubmitting: false }
 }
 
@@ -51,26 +66,27 @@ function formatPreviewTime(sentAt: Date) {
   return formatter.format(sentAt)
 }
 
+function getOrCreatePrivateChat(username: string) {
+  const id = `${privateChatIdPrefix}${username}`
+  const existingChat = chats.value.find((chat) => chat.id === id)
+  if (existingChat) return existingChat
+
+  const chat = createChat({
+    id,
+    title: username,
+    initials: username.charAt(0).toUpperCase(),
+    recipientUsername: username,
+    messages: [],
+    unreadCount: 0,
+  })
+  chats.value.push(chat)
+  return chat
+}
+
 function receiveMessage(senderUsername: string, text: string) {
-  const chat = chats.value.find((chat) => chat.recipientUsername === senderUsername)
-  const message = { text, senderName: chat?.title ?? senderUsername, sentAt: new Date() }
-
-  if (!chat) {
-    chats.value.push(
-      createChat({
-        id: `user:${senderUsername}`,
-        title: senderUsername,
-        initials: senderUsername.charAt(0).toUpperCase(),
-        recipientUsername: senderUsername,
-        messages: [message],
-        unreadCount: 1,
-      }),
-    )
-    return
-  }
-
-  chat.messages.push(message)
-  if (chat !== selectedChat.value) chat.unreadCount += 1
+  const chat = getOrCreatePrivateChat(senderUsername)
+  chat.messages.push({ text, senderName: chat.title, sentAt: new Date() })
+  if (chat.id !== selectedChatId.value) chat.unreadCount += 1
 }
 
 async function sendMessage(text: string) {
@@ -84,6 +100,7 @@ async function sendMessage(text: string) {
   try {
     await chatClient.sendMessageToUser(chat.recipientUsername, text)
     chat.messages.push({ text, sentAt: new Date() })
+    // Не стираем черновик, если пользователь изменил его за время отправки.
     if (chat.draft === draft) chat.draft = ''
   } catch {
     chat.error = 'Не удалось отправить сообщение. Проверьте подключение и логин получателя.'
@@ -150,7 +167,7 @@ async function sendMessage(text: string) {
     </div>
   </section>
   <ul
-    v-else
+    v-else-if="chatList.length"
     aria-label="Список чатов"
     class="divide-y divide-line/30 overflow-hidden rounded-panel border border-line/30 bg-surface"
   >
@@ -192,4 +209,5 @@ async function sendMessage(text: string) {
       </RouterLink>
     </li>
   </ul>
+  <EmptySectionView v-else icon="chats" heading="Чатов пока нет" />
 </template>

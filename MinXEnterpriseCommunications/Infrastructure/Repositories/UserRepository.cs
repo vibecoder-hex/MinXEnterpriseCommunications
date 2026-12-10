@@ -22,6 +22,24 @@ public class UserQueryRepository : IUserQueryRepository
             .FirstOrDefaultAsync();
     }
 
+    public async Task<List<User>> SearchUsersByUsername(string username, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(username))
+            return [];
+
+        var escapedUsername = username
+            .Replace("!", "!!")
+            .Replace("%", "!%")
+            .Replace("_", "!_");
+        var pattern = $"%{escapedUsername}%";
+
+        return await _dbContext.Users
+            .AsNoTracking()
+            .Where(user => EF.Functions.ILike(user.Username, pattern, "!"))
+            .OrderBy(user => user.Username)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<UserProfileDto?> GetUserProfileDataByUsername(string username)
     {
         return await _dbContext.Users
@@ -36,6 +54,7 @@ public class UserQueryRepository : IUserQueryRepository
                 ))
             .FirstOrDefaultAsync();
     }
+
 }
 
 public class UserCommandRepository : IUserCommandRepository
