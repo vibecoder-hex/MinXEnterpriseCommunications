@@ -11,21 +11,24 @@ namespace MinXEnterpriseCommunications.Presentation.Controllers;
 [Route("/api/[controller]")]
 public class UserController : ControllerBase
 {
-    private readonly IUserManagementService _userManager;
+    private readonly IUserQueryService _userQueryService;
+    private readonly IUserCommandService _userCommandService;
     
-    public UserController(IUserManagementService userManager)
+    public UserController(IUserQueryService userQueryService, IUserCommandService userCommandService)
     {
-        _userManager = userManager;
+        _userQueryService = userQueryService;
+        _userCommandService = userCommandService;
     }
 
     [Authorize]
     [HttpGet]
+    [HttpGet("Profile")]
     public async Task<IActionResult> Profile()
     {
         string? username = HttpContext.User.FindFirst(ClaimTypes.Name)?.Value;
         if (!string.IsNullOrEmpty(username))
         {
-            var profileResult = await _userManager.GetProfile(username);
+            var profileResult = await _userQueryService.GetProfile(username);
             return profileResult switch
             {
                 UserProfileDto profile => Ok(profile),
@@ -34,5 +37,18 @@ public class UserController : ControllerBase
             };
         }
         return Unauthorized("User does not found in http context");
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> AddUser([FromBody] AddUserDto dto)
+    {
+        var addResult = await _userCommandService.AddUser(dto);
+        return addResult switch
+        {
+            UserProfileDto profile => StatusCode(StatusCodes.Status201Created, profile),
+            IsExists isExists => Conflict(new { Error = $"{isExists.Error} {isExists.Username}" }),
+            IncorrectPassword incorrectPassword => BadRequest(new { Error = incorrectPassword }),
+            _ => BadRequest("Unknown error")
+        };
     }
 }

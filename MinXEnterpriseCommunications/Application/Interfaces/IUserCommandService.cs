@@ -2,7 +2,7 @@
 
 namespace MinXEnterpriseCommunications.Application.Interfaces;
 
-public interface IUserManagementService
+public interface IUserCommandService
 {
-    Task<UserManagementResult> GetProfile(string username);
+    Task<UserCommandResult> AddUser(AddUserDto dto);
 }

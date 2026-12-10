@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,8 @@ using MinXEnterpriseCommunications.Domain.Models;
 using MinXEnterpriseCommunications.Infrastructure;
 using MinXEnterpriseCommunications.Infrastructure.Authentication;
 using MinXEnterpriseCommunications.Infrastructure.Repositories;
+
+const string chatHubPath = "/api/Chat";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,7 +36,9 @@ builder.Services.AddSwaggerGen(options =>
         [new OpenApiSecuritySchemeReference("Bearer", document)] = []
     });
 });
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddDbContextPool<MinXDbContext>(option =>
     option.UseNpgsql(
@@ -59,15 +64,32 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"] ?? "")),
             ValidateIssuerSigningKey = true
         };
+
+        jwtOptions.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                // Browser WebSocket and Server-Sent Events requests cannot set the Authorization header.
+                if (context.Request.Path.StartsWithSegments(chatHubPath) &&
+                    !context.Request.Headers.ContainsKey("Authorization"))
+                    context.Token = context.Request.Query["access_token"].ToString();
+
+                return Task.CompletedTask;
+            }
+        };
     });
 
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IUserQueryRepository, UserQueryRepository>();
 builder.Services.AddScoped<IUserCommandRepository, UserCommandRepository>();
+builder.Services.AddScoped<IChatQueryRepository, ChatQueryRepository>();
+builder.Services.AddScoped<IChatCommandRepository, ChatCommandRepository>();
 builder.Services.AddScoped<ITokenProvider, JwtTokenProvider>();
 
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
-builder.Services.AddScoped<IUserManagementService, UserManagementService>();
+builder.Services.AddScoped<IUserQueryService, UserQueryService>();
+builder.Services.AddScoped<IUserCommandService, UserCommandService>();
+builder.Services.AddScoped<IChatCommandService, ChatCommandService>();
 
 var app = builder.Build();
 
@@ -75,10 +97,14 @@ app.MapControllers();
 
 app.UseHttpLogging();
 
-app.MapHub<ChatHub>("/Chat");
+app.MapHub<ChatHub>(chatHubPath, options => options.CloseOnAuthenticationExpiration = true);
 
 if (app.Environment.IsDevelopment())
 {
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<MinXDbContext>();
+    await dbContext.Database.MigrateAsync();
+
     app.UseSwagger();
     app.UseSwaggerUI();
 }

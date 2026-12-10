@@ -17,7 +17,7 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261122195411_renamed enum fields";
+    public override string LastMigrationId => "20261207215407_DropRedundantChatMemberUserIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -29,7 +29,7 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "chat_type", new[] { "private", "public" });
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "message_status", new[] { "delivered", "read", "sent" });
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "user_role", new[] { "admin", "user" });
-        NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "user_status", new[] { "offline", "online" });
+        NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "user_status", new[] { "blocked", "offline", "online" });
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("MinXEnterpriseCommunications.Domain.Models.Chat", b =>
@@ -75,8 +75,6 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
                     .HasName("chat_member_pkey");
 
                 b.HasIndex("ChatUuid");
-
-                b.HasIndex(new[] { "UserUuid" }, "fki_fk_chat_member_user");
 
                 b.HasIndex(new[] { "UserUuid", "ChatUuid" }, "idx_uniq_chat_members")
                     .IsUnique();
@@ -179,6 +177,9 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.HasIndex(new[] { "PhoneNumber" }, "idx_unq_phone_number")
+                    .IsUnique();
+
+                b.HasIndex(new[] { "Username", "Email", "PhoneNumber" }, "idx_unq_user")
                     .IsUnique();
 
                 b.HasIndex(new[] { "Username" }, "idx_user_unq_username")

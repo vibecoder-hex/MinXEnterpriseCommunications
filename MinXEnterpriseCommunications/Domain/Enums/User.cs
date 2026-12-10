@@ -9,5 +9,6 @@ public enum UserRole
 public enum UserStatus
 {
     Online,
-    Offline
+    Offline,
+    Blocked
 }

@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MinXEnterpriseCommunications.Migrations;
 
 [DbContext(typeof(MinXDbContext))]
-[Migration("20261118214337_Initial")]
-partial class _20261118214337_Initial
+[Migration("20261207215407_DropRedundantChatMemberUserIndex")]
+partial class _20261207215407_DropRedundantChatMemberUserIndex
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -27,7 +27,7 @@ partial class _20261118214337_Initial
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "chat_type", new[] { "private", "public" });
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "message_status", new[] { "delivered", "read", "sent" });
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "user_role", new[] { "admin", "user" });
-        NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "user_status", new[] { "offline", "online" });
+        NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "user_status", new[] { "blocked", "offline", "online" });
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("MinXEnterpriseCommunications.Domain.Models.Chat", b =>
@@ -46,7 +46,8 @@ partial class _20261118214337_Initial
                     .HasColumnName("media_url");
 
                 b.Property<ChatType>("Type")
-                    .HasColumnType("chat_type");
+                    .HasColumnType("chat_type")
+                    .HasColumnName("type");
 
                 b.HasKey("ChatUuid")
                     .HasName("chat_pkey");
@@ -72,8 +73,6 @@ partial class _20261118214337_Initial
                     .HasName("chat_member_pkey");
 
                 b.HasIndex("ChatUuid");
-
-                b.HasIndex(new[] { "UserUuid" }, "fki_fk_chat_member_user");
 
                 b.HasIndex(new[] { "UserUuid", "ChatUuid" }, "idx_uniq_chat_members")
                     .IsUnique();
@@ -105,7 +104,8 @@ partial class _20261118214337_Initial
                     .HasColumnName("sending_time");
 
                 b.Property<MessageStatus>("Status")
-                    .HasColumnType("message_status");
+                    .HasColumnType("message_status")
+                    .HasColumnName("status");
 
                 b.Property<string>("Text")
                     .IsRequired()
@@ -155,10 +155,12 @@ partial class _20261118214337_Initial
                     .HasColumnName("register_date");
 
                 b.Property<UserRole>("Role")
-                    .HasColumnType("user_role");
+                    .HasColumnType("user_role")
+                    .HasColumnName("role");
 
                 b.Property<UserStatus>("Status")
-                    .HasColumnType("user_status");
+                    .HasColumnType("user_status")
+                    .HasColumnName("status");
 
                 b.Property<string>("Username")
                     .IsRequired()
@@ -175,6 +177,9 @@ partial class _20261118214337_Initial
                 b.HasIndex(new[] { "PhoneNumber" }, "idx_unq_phone_number")
                     .IsUnique();
 
+                b.HasIndex(new[] { "Username", "Email", "PhoneNumber" }, "idx_unq_user")
+                    .IsUnique();
+
                 b.HasIndex(new[] { "Username" }, "idx_user_unq_username")
                     .IsUnique();
 
@@ -183,21 +188,21 @@ partial class _20261118214337_Initial
 
         modelBuilder.Entity("MinXEnterpriseCommunications.Domain.Models.ChatMember", b =>
             {
-                b.HasOne("MinXEnterpriseCommunications.Domain.Models.Chat", "ChatUu")
+                b.HasOne("MinXEnterpriseCommunications.Domain.Models.Chat", "Chat")
                     .WithMany("ChatMembers")
                     .HasForeignKey("ChatUuid")
                     .IsRequired()
                     .HasConstraintName("fk_chat_member_chat");
 
-                b.HasOne("MinXEnterpriseCommunications.Domain.Models.User", "UserUu")
+                b.HasOne("MinXEnterpriseCommunications.Domain.Models.User", "User")
                     .WithMany("ChatMembers")
                     .HasForeignKey("UserUuid")
                     .IsRequired()
                     .HasConstraintName("fk_chat_member_user");
 
-                b.Navigation("ChatUu");
+                b.Navigation("Chat");
 
-                b.Navigation("UserUu");
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("MinXEnterpriseCommunications.Domain.Models.Message", b =>

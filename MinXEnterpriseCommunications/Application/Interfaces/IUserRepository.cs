@@ -12,5 +12,11 @@ public interface IUserQueryRepository
 public interface IUserCommandRepository
 {
     Task AddUser(User user);
+
+    /// <summary>
+    /// Returns a tracked user, so changes to its properties are persisted by <see cref="SaveChanges"/>.
+    /// </summary>
+    Task<User?> GetUserForUpdate(string username);
+
     Task SaveChanges();
 }
