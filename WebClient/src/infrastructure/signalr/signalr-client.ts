@@ -6,14 +6,15 @@ const chatHubUrl = `${(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+
 
 export function createChatClient(
   receiveMessage: (senderUsername: string, message: string) => void,
+  reconnect: () => void,
 ) {
   const connection = new HubConnectionBuilder()
     .withUrl(chatHubUrl, { accessTokenFactory: () => getToken() ?? '' })
     .configureLogging(LogLevel.Warning)
-    .withAutomaticReconnect()
     .build()
 
   connection.on('ReceiveMessage', receiveMessage)
+  connection.onclose(reconnect)
 
   let connecting: Promise<void> | undefined
 

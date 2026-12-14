@@ -1,19 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 
-import { privateChatIdPrefix, type Chat } from '@/domain/models/chat'
-import { createChatClient } from '@/infrastructure/signalr/signalr-client'
 import ClientIcon from '@/ui/components/ClientIcon.vue'
 import MessageComposer from '@/ui/components/forms/MessageComposer.vue'
 import ChatHistory from '@/ui/components/messages/ChatHistory.vue'
+import { useChatSession } from './chat-session'
 import EmptySectionView from './EmptySectionView.vue'
 
-const route = useRoute()
-// Храним переписку только в памяти страницы: хаб не загружает историю.
-const chats = ref<ReturnType<typeof createChat>[]>([])
-const selectedChatId = computed(() => (route.path === '/chats' ? route.query.chat : undefined))
-const selectedChat = computed(() => chats.value.find((chat) => chat.id === selectedChatId.value))
+const { chats, selectedChat, sendMessage, connectionError } = useChatSession()
 // Используем последнее сообщение для превью и сортировки, не меняя исходный список.
 const chatList = computed(() =>
   chats.value
@@ -26,91 +21,18 @@ const chatList = computed(() =>
 
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' })
 const timeFormatter = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' })
-const chatClient = createChatClient(receiveMessage)
-
-watch(
-  selectedChatId,
-  (chatId) => {
-    if (typeof chatId !== 'string' || !chatId.startsWith(privateChatIdPrefix)) return
-
-    const username = chatId.slice(privateChatIdPrefix.length)
-    if (username.trim()) getOrCreatePrivateChat(username)
-  },
-  { immediate: true },
-)
-
-watch(
-  selectedChat,
-  (chat) => {
-    if (chat) chat.unreadCount = 0
-  },
-  { immediate: true },
-)
-
-onMounted(() => {
-  // Не блокируем интерфейс при ошибке подключения: при отправке клиент попробует снова.
-  void chatClient.connect().catch(() => undefined)
-})
-onUnmounted(() => {
-  void chatClient.disconnect().catch(() => undefined)
-})
-
-function createChat(chat: Chat) {
-  // Черновик и состояние отправки храним отдельно для каждого чата.
-  return { ...chat, messages: [...chat.messages], draft: '', error: '', isSubmitting: false }
-}
 
 function formatPreviewTime(sentAt: Date) {
   const formatter =
     sentAt.toDateString() === new Date().toDateString() ? timeFormatter : dateFormatter
   return formatter.format(sentAt)
 }
-
-function getOrCreatePrivateChat(username: string) {
-  const id = `${privateChatIdPrefix}${username}`
-  const existingChat = chats.value.find((chat) => chat.id === id)
-  if (existingChat) return existingChat
-
-  const chat = createChat({
-    id,
-    title: username,
-    initials: username.charAt(0).toUpperCase(),
-    recipientUsername: username,
-    messages: [],
-    unreadCount: 0,
-  })
-  chats.value.push(chat)
-  return chat
-}
-
-function receiveMessage(senderUsername: string, text: string) {
-  const chat = getOrCreatePrivateChat(senderUsername)
-  chat.messages.push({ text, senderName: chat.title, sentAt: new Date() })
-  if (chat.id !== selectedChatId.value) chat.unreadCount += 1
-}
-
-async function sendMessage(text: string) {
-  const chat = selectedChat.value
-  if (!chat?.recipientUsername || chat.isSubmitting) return
-
-  const draft = chat.draft
-  chat.error = ''
-  chat.isSubmitting = true
-
-  try {
-    await chatClient.sendMessageToUser(chat.recipientUsername, text)
-    chat.messages.push({ text, sentAt: new Date() })
-    // Не стираем черновик, если пользователь изменил его за время отправки.
-    if (chat.draft === draft) chat.draft = ''
-  } catch {
-    chat.error = 'Не удалось отправить сообщение. Проверьте подключение и логин получателя.'
-  } finally {
-    chat.isSubmitting = false
-  }
-}
 </script>
 
 <template>
+  <p v-if="connectionError && !selectedChat" role="alert" class="mb-3 text-error">
+    {{ connectionError }}
+  </p>
   <section
     v-if="selectedChat"
     aria-labelledby="chat-heading"
@@ -158,7 +80,7 @@ async function sendMessage(text: string) {
       />
       <MessageComposer
         v-model="selectedChat.draft"
-        :error="selectedChat.error"
+        :error="connectionError || selectedChat.error"
         :is-submitting="selectedChat.isSubmitting"
         :disabled="!selectedChat.recipientUsername"
         @edit="selectedChat.error = ''"

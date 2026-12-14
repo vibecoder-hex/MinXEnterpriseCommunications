@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import minxLogo from '@/ui/assets/minx-logo.png'
 import ClientIcon from '@/ui/components/ClientIcon.vue'
+import { provideChatSession } from './chat-session'
 
 const route = useRoute()
+const { chats } = provideChatSession()
+const unreadCount = computed(() => chats.value.reduce((sum, chat) => sum + chat.unreadCount, 0))
 const main = useTemplateRef<HTMLElement>('main')
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const isMenuCollapsed = ref(false)
@@ -83,7 +86,15 @@ watch(
           }"
           :title="isMenuCollapsed ? section.label : undefined"
         >
-          <ClientIcon :name="section.icon" class="size-5 shrink-0" />
+          <span class="relative">
+            <ClientIcon :name="section.icon" class="size-5 shrink-0" />
+            <span
+              v-if="section.path === '/chats' && unreadCount"
+              class="absolute -top-2 -right-3 min-w-4 rounded-full bg-action px-1 text-center text-xs text-ink"
+            >
+              <span class="sr-only">Непрочитанных сообщений: </span>{{ unreadCount }}
+            </span>
+          </span>
           <span :class="{ 'md:sr-only': isMenuCollapsed }">{{ section.label }}</span>
         </RouterLink>
       </nav>
@@ -100,11 +111,7 @@ watch(
       >
         {{ route.name }}
       </h1>
-      <RouterView v-slot="{ Component }">
-        <KeepAlive include="ChatsView">
-          <component :is="Component" />
-        </KeepAlive>
-      </RouterView>
+      <RouterView />
     </main>
   </div>
 </template>
