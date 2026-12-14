@@ -1,25 +1,33 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { privateChatIdPrefix } from '@/domain/models/chat'
 import type { UserSearchItemDto } from '@/domain/models/user-search-item-dto'
 import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
+import { openPrivateChat } from '@/infrastructure/http/requests/chat-requests'
 import { searchUsersByUsername } from '@/infrastructure/http/requests/user-requests'
 import { endSession, getToken } from '@/infrastructure/session'
 import UserSearchField from '@/ui/components/fields/UserSearchField.vue'
+import { useChatSession } from './chat-session'
 
 const router = useRouter()
 const query = ref('')
 const users = ref<UserSearchItemDto[]>([])
 const isLoading = ref(false)
 const error = ref('')
+const { loadChats } = useChatSession()
+const opening = ref(false)
+const chatError = ref('')
+const request = new AbortController()
+
+onUnmounted(() => request.abort())
 
 watch(
   () => query.value.trim(),
   (username, _previousUsername, onCleanup) => {
     users.value = []
     error.value = ''
+    chatError.value = ''
     isLoading.value = Boolean(username)
     if (!username) return
 
@@ -52,8 +60,29 @@ async function loadUsers(username: string, signal: AbortSignal) {
   }
 }
 
-function openPrivateChat(user: UserSearchItemDto) {
-  return router.push({ path: '/chats', query: { chat: `${privateChatIdPrefix}${user.username}` } })
+async function selectUser(user: UserSearchItemDto) {
+  if (opening.value) return
+  opening.value = true
+  chatError.value = ''
+  try {
+    const chat = await openPrivateChat(user.username, getToken(), request.signal)
+    if (request.signal.aborted) return
+    void loadChats()
+    await router.push({ path: '/chats', query: { chat: chat.chatUuid } })
+  } catch (error) {
+    if (request.signal.aborted) return
+    if (error instanceof HttpError && error.status === HttpStatusCode.Unauthorized) {
+      endSession()
+      await router.replace({ path: '/login', query: { expired: '1' } })
+      return
+    }
+    chatError.value =
+      error instanceof HttpError && error.status === HttpStatusCode.BadRequest
+        ? 'Нельзя открыть чат с самим собой.'
+        : 'Не удалось открыть чат. Попробуйте ещё раз.'
+  } finally {
+    opening.value = false
+  }
 }
 </script>
 
@@ -64,7 +93,9 @@ function openPrivateChat(user: UserSearchItemDto) {
       :users="users"
       :is-loading="isLoading"
       :error="error"
-      @select="openPrivateChat"
+      @select="selectUser"
     />
+    <p v-if="opening" role="status" class="mt-3 text-sm text-muted">Открываем чат…</p>
+    <p v-if="chatError" role="alert" class="mt-3 text-sm text-error">{{ chatError }}</p>
   </section>
 </template>

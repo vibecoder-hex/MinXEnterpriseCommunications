@@ -1,4 +1,5 @@
 using MinXEnterpriseCommunications.Application.Interfaces;
+using MinXEnterpriseCommunications.Application.Models;
 using MinXEnterpriseCommunications.Domain.Enums;
 using MinXEnterpriseCommunications.Domain.Models;
 
@@ -8,11 +9,30 @@ public class ChatCommandService : IChatCommandService
 {
     private readonly IChatQueryRepository _chatQueryRepository;
     private readonly IChatCommandRepository _chatCommandRepository;
+    private readonly IUserQueryRepository _userQueryRepository;
 
-    public ChatCommandService(IChatQueryRepository chatQueryRepository, IChatCommandRepository chatCommandRepository)
+    public ChatCommandService(
+        IChatQueryRepository chatQueryRepository,
+        IChatCommandRepository chatCommandRepository,
+        IUserQueryRepository userQueryRepository)
     {
         _chatQueryRepository = chatQueryRepository;
         _chatCommandRepository = chatCommandRepository;
+        _userQueryRepository = userQueryRepository;
+    }
+
+    public async Task<OpenPrivateChatResult> OpenPrivateChat(Guid senderUuid, string targetUsername)
+    {
+        var recipient = await _userQueryRepository.GetUserByUsername(targetUsername);
+        if (recipient == null)
+            return new UserNotFound(targetUsername, "Recipient not found.");
+
+        var result = await GetOrCreatePrivateChat(senderUuid, recipient.UserUuid);
+        return result switch
+        {
+            Guid chatUuid => new PrivateChatDto(chatUuid, recipient.UserUuid, recipient.Username),
+            InvalidChatParticipants invalidParticipants => invalidParticipants
+        };
     }
 
     public async Task<ChatCommandResult> GetOrCreatePrivateChat(Guid senderUuid, Guid recipientUuid)

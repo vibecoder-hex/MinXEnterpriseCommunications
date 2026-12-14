@@ -2,7 +2,6 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
 using MinXEnterpriseCommunications.Application;
 using MinXEnterpriseCommunications.Application.Interfaces;
-using MinXEnterpriseCommunications.Domain.Models;
 using MinXEnterpriseCommunications.Infrastructure;
 using Moq;
 using Xunit;
@@ -11,42 +10,50 @@ namespace MinXTests.Infrastructure;
 
 public class ChatHubTests
 {
-    [Fact]
-    public async Task SendMessageToUser_UsesSenderClaimAndRoutesToRecipientUuid()
-    {
-        var recipient = new User
-        {
-            UserUuid = Guid.NewGuid(),
-            Username = "recipient",
-            PhoneNumber = "12345678",
-            PasswordHash = "unused"
-        };
-        var users = new Mock<IUserQueryRepository>();
-        users.Setup(repository => repository.GetUserByUsername(recipient.Username)).ReturnsAsync(recipient);
+    private readonly Guid _senderUuid = Guid.NewGuid();
+    private readonly Mock<IMessageCommandService> _messages = new(MockBehavior.Strict);
+    private readonly Mock<IHubCallerClients<IChatClient>> _clients = new(MockBehavior.Strict);
 
+    private ChatHub CreateHub()
+    {
         var context = new Mock<HubCallerContext>();
-        var senderUuid = Guid.NewGuid();
-        context.SetupGet(caller => caller.UserIdentifier).Returns(senderUuid.ToString());
+        context.SetupGet(caller => caller.UserIdentifier).Returns(_senderUuid.ToString());
         context.SetupGet(caller => caller.User).Returns(new ClaimsPrincipal(
             new ClaimsIdentity([new Claim(ClaimTypes.Name, "sender")], "Bearer")));
 
+        return new ChatHub(_messages.Object) { Context = context.Object, Clients = _clients.Object };
+    }
+
+    [Fact]
+    public async Task SendMessageToUser_WaitsForSaveBeforeRoutingToRecipientUuid()
+    {
+        var saved = new SavedPrivateMessage(Guid.NewGuid(), Guid.NewGuid());
+        var pending = new TaskCompletionSource<MessageCommandResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _messages.Setup(service => service.SavePrivateMessage(_senderUuid, "recipient", "hello"))
+            .Returns(pending.Task);
         var client = new Mock<IChatClient>();
         client.Setup(receiver => receiver.ReceiveMessage("sender", "hello")).Returns(Task.CompletedTask);
-        var clients = new Mock<IHubCallerClients<IChatClient>>(MockBehavior.Strict);
-        clients.Setup(callers => callers.User(recipient.UserUuid.ToString())).Returns(client.Object);
+        _clients.Setup(callers => callers.User(saved.RecipientUuid.ToString())).Returns(client.Object);
 
-        var chats = new Mock<IChatCommandService>(MockBehavior.Strict);
-        chats.Setup(service => service.GetOrCreatePrivateChat(senderUuid, recipient.UserUuid))
-            .ReturnsAsync((ChatCommandResult)Guid.NewGuid());
+        using var hub = CreateHub();
+        var sending = hub.SendMessageToUser("recipient", "hello");
+        _clients.VerifyNoOtherCalls();
 
-        using var hub = new ChatHub(users.Object, chats.Object)
-        {
-            Context = context.Object,
-            Clients = clients.Object
-        };
-        await hub.SendMessageToUser(recipient.Username, "hello");
+        pending.SetResult(saved);
+        await sending;
 
-        chats.Verify(service => service.GetOrCreatePrivateChat(senderUuid, recipient.UserUuid), Times.Once);
         client.Verify(receiver => receiver.ReceiveMessage("sender", "hello"), Times.Once);
+    }
+
+    [Fact]
+    public async Task SendMessageToUser_SaveFails_DoesNotNotifyRecipient()
+    {
+        _messages.Setup(service => service.SavePrivateMessage(_senderUuid, "recipient", "hello"))
+            .ThrowsAsync(new InvalidOperationException("Save failed."));
+
+        using var hub = CreateHub();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => hub.SendMessageToUser("recipient", "hello"));
+
+        _clients.VerifyNoOtherCalls();
     }
 }

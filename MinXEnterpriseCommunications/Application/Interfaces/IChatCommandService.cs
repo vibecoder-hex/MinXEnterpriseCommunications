@@ -2,6 +2,8 @@ namespace MinXEnterpriseCommunications.Application.Interfaces;
 
 public interface IChatCommandService
 {
+    Task<OpenPrivateChatResult> OpenPrivateChat(Guid senderUuid, string targetUsername);
+
     /// <summary>
     /// Gets or creates the private chat for the same pair of users in either direction.
     /// </summary>

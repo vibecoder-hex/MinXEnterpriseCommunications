@@ -10,9 +10,12 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { privateChatIdPrefix, type Chat } from '@/domain/models/chat'
+import type { ChatMessage } from '@/domain/models/chat'
+import type { ChatDto } from '@/domain/models/chat-dto'
+import type { MessageDto } from '@/domain/models/message-dto'
 import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
-import { getProfile } from '@/infrastructure/http/requests/user-requests'
+import { getChats } from '@/infrastructure/http/requests/chat-requests'
+import { getMessages } from '@/infrastructure/http/requests/message-requests'
 import { endSession, getToken } from '@/infrastructure/session'
 import { createChatClient } from '@/infrastructure/signalr/signalr-client'
 
@@ -30,38 +33,59 @@ export function useChatSession() {
   return session
 }
 
+function toMessage(message: MessageDto, username: string): ChatMessage {
+  return {
+    messageUuid: message.messageUuid,
+    text: message.text,
+    sentAt: new Date(message.sendingTime),
+    senderName: message.isMine ? undefined : username,
+  }
+}
+
+function createChat(dto: ChatDto) {
+  return {
+    id: dto.chatUuid,
+    title: dto.recipientUsername,
+    initials: dto.recipientUsername.charAt(0).toUpperCase(),
+    recipientUsername: dto.recipientUsername,
+    createdAt: new Date(dto.creationTime),
+    lastMessage: dto.lastMessage ? toMessage(dto.lastMessage, dto.recipientUsername) : undefined,
+    messages: [] as ChatMessage[],
+    unreadCount: 0,
+    draft: '',
+    error: '',
+    isSubmitting: false,
+    historyError: '',
+    retryOlder: false,
+    isLoading: false,
+    hasMore: false,
+    refreshPending: false,
+  }
+}
+
+type Chat = ReturnType<typeof createChat>
+
 function createChatSession() {
   const router = useRouter()
   const route = useRoute()
-  // Храним переписку только в памяти страницы: хаб не загружает историю.
-  const chats = ref<ReturnType<typeof createChat>[]>([])
+  const chats = ref<Chat[]>([])
   const selectedChatId = computed(() => (route.path === '/chats' ? route.query.chat : undefined))
   const selectedChat = computed(() => chats.value.find((chat) => chat.id === selectedChatId.value))
-
+  const isLoading = ref(true)
+  const listError = ref('')
   const connectionError = ref('')
   const request = new AbortController()
   const chatClient = createChatClient(receiveMessage, reconnect)
+  const pendingUnread = new Map<string, number>()
   let retry: number | undefined
   let retryDelay = 3000
+  let listVersion = 0
 
-  watch(
-    selectedChatId,
-    (chatId) => {
-      if (typeof chatId !== 'string' || !chatId.startsWith(privateChatIdPrefix)) return
-
-      const username = chatId.slice(privateChatIdPrefix.length)
-      if (username.trim()) getOrCreatePrivateChat(username)
-    },
-    { immediate: true },
-  )
-
-  watch(
-    selectedChat,
-    (chat) => {
-      if (chat) chat.unreadCount = 0
-    },
-    { immediate: true },
-  )
+  watch(selectedChat, (chat) => {
+    if (!chat) return
+    chat.unreadCount = 0
+    void loadHistory(chat)
+  })
 
   onMounted(connect)
   onUnmounted(() => {
@@ -77,9 +101,10 @@ function createChatSession() {
       retryDelay = 3000
     } catch {
       if (request.signal.aborted) return
-      void checkSession()
       reconnect()
     }
+    // После переподключения получаем и сообщения, пропущенные во время разрыва.
+    if (!request.signal.aborted) void loadChats()
   }
 
   function reconnect() {
@@ -90,44 +115,97 @@ function createChatSession() {
     retryDelay = Math.min(retryDelay * 2, 30000)
   }
 
-  async function checkSession() {
+  function sessionExpired(error: unknown) {
+    if (!(error instanceof HttpError) || error.status !== HttpStatusCode.Unauthorized) return false
+    endSession()
+    void router.replace({ path: '/login', query: { expired: '1' } })
+    return true
+  }
+
+  async function loadChats() {
+    const version = ++listVersion
+    listError.value = ''
+    isLoading.value = true
     try {
-      await getProfile(getToken(), request.signal)
+      const data = await getChats(getToken(), request.signal)
+      if (request.signal.aborted || version !== listVersion) return
+
+      const existing = new Map(chats.value.map((chat) => [chat.id, chat]))
+      const active = selectedChat.value
+      chats.value = data.map((dto) => {
+        const chat = existing.get(dto.chatUuid)
+        if (!chat) {
+          const created = createChat(dto)
+          created.unreadCount = pendingUnread.get(dto.recipientUsername) ?? 0
+          pendingUnread.delete(dto.recipientUsername)
+          return created
+        }
+
+        chat.lastMessage = dto.lastMessage
+          ? toMessage(dto.lastMessage, dto.recipientUsername)
+          : undefined
+        return chat
+      })
+      if (active && active === selectedChat.value) void loadHistory(active)
     } catch (error) {
+      if (request.signal.aborted || version !== listVersion || sessionExpired(error)) return
+      listError.value = 'Не удалось загрузить список чатов.'
+    } finally {
+      if (version === listVersion) isLoading.value = false
+    }
+  }
+
+  async function loadHistory(chat: Chat, older = false) {
+    if (chat.isLoading) {
+      if (!older) chat.refreshPending = true
+      return
+    }
+
+    chat.isLoading = true
+    chat.historyError = ''
+    const before = older ? chat.messages[0]?.messageUuid : undefined
+    try {
+      const page = await getMessages(chat.id, before, getToken(), request.signal)
       if (request.signal.aborted) return
-      if (error instanceof HttpError && error.status === HttpStatusCode.Unauthorized) {
-        endSession()
-        await router.replace({ path: '/login', query: { expired: '1' } })
+      const messages = page.messages.map((message) => toMessage(message, chat.recipientUsername))
+      if (older) {
+        chat.messages.unshift(...messages)
+        chat.hasMore = page.hasMore
+      } else {
+        // При пересечении страниц сохраняем уже загруженную часть истории.
+        const first = chat.messages.findIndex(
+          (message) => message.messageUuid === messages[0]?.messageUuid,
+        )
+        if (first > 0) {
+          chat.messages.splice(first, chat.messages.length - first, ...messages)
+        } else {
+          chat.messages = messages
+          chat.hasMore = page.hasMore
+        }
+        chat.lastMessage = messages.at(-1)
+      }
+    } catch (error) {
+      if (request.signal.aborted || sessionExpired(error)) return
+      chat.retryOlder = older
+      chat.historyError = 'Не удалось загрузить сообщения.'
+    } finally {
+      chat.isLoading = false
+      if (chat.refreshPending && !request.signal.aborted) {
+        chat.refreshPending = false
+        void loadHistory(chat)
       }
     }
   }
 
-  function createChat(chat: Chat) {
-    // Черновик и состояние отправки храним отдельно для каждого чата.
-    return { ...chat, messages: [...chat.messages], draft: '', error: '', isSubmitting: false }
-  }
-
-  function getOrCreatePrivateChat(username: string) {
-    const id = `${privateChatIdPrefix}${username}`
-    const existingChat = chats.value.find((chat) => chat.id === id)
-    if (existingChat) return existingChat
-
-    const chat = createChat({
-      id,
-      title: username,
-      initials: username.charAt(0).toUpperCase(),
-      recipientUsername: username,
-      messages: [],
-      unreadCount: 0,
-    })
-    chats.value.push(chat)
-    return chat
-  }
-
-  function receiveMessage(senderUsername: string, text: string) {
-    const chat = getOrCreatePrivateChat(senderUsername)
-    chat.messages.push({ text, senderName: chat.title, sentAt: new Date() })
-    if (chat.id !== selectedChatId.value) chat.unreadCount += 1
+  function receiveMessage(senderUsername: string) {
+    const chat = chats.value.find((item) => item.recipientUsername === senderUsername)
+    if (!chat) {
+      pendingUnread.set(senderUsername, (pendingUnread.get(senderUsername) ?? 0) + 1)
+      void loadChats()
+      return
+    }
+    if (chat !== selectedChat.value) chat.unreadCount += 1
+    void loadHistory(chat)
   }
 
   async function sendMessage(text: string) {
@@ -141,7 +219,7 @@ function createChatSession() {
     try {
       await chatClient.sendMessageToUser(chat.recipientUsername, text)
       connectionError.value = ''
-      chat.messages.push({ text, sentAt: new Date() })
+      void loadHistory(chat)
       // Не стираем черновик, если пользователь изменил его за время отправки.
       if (chat.draft === draft) chat.draft = ''
     } catch {
@@ -151,5 +229,14 @@ function createChatSession() {
     }
   }
 
-  return { chats, selectedChat, sendMessage, connectionError }
+  return {
+    chats,
+    selectedChat,
+    sendMessage,
+    connectionError,
+    isLoading,
+    listError,
+    loadChats,
+    loadHistory,
+  }
 }

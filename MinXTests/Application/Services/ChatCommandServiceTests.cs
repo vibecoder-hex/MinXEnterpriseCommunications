@@ -19,7 +19,8 @@ public class ChatCommandServiceTests
 
     public ChatCommandServiceTests()
     {
-        _sut = new ChatCommandService(_chatQueryRepository.Object, _chatCommandRepository.Object);
+        _sut = new ChatCommandService(_chatQueryRepository.Object, _chatCommandRepository.Object,
+            Mock.Of<IUserQueryRepository>());
     }
 
     public static TheoryData<Guid, Guid> InvalidParticipants => new()

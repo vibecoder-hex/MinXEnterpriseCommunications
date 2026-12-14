@@ -8,14 +8,24 @@ import ChatHistory from '@/ui/components/messages/ChatHistory.vue'
 import { useChatSession } from './chat-session'
 import EmptySectionView from './EmptySectionView.vue'
 
-const { chats, selectedChat, sendMessage, connectionError } = useChatSession()
+const {
+  chats,
+  selectedChat,
+  sendMessage,
+  connectionError,
+  isLoading,
+  listError,
+  loadChats,
+  loadHistory,
+} = useChatSession()
 // Используем последнее сообщение для превью и сортировки, не меняя исходный список.
 const chatList = computed(() =>
   chats.value
-    .map((chat) => ({ chat, lastMessage: chat.messages.at(-1) }))
+    .map((chat) => ({ chat, lastMessage: chat.lastMessage }))
     .sort(
       (left, right) =>
-        (right.lastMessage?.sentAt.getTime() ?? 0) - (left.lastMessage?.sentAt.getTime() ?? 0),
+        (right.lastMessage?.sentAt ?? right.chat.createdAt).getTime() -
+        (left.lastMessage?.sentAt ?? left.chat.createdAt).getTime(),
     ),
 )
 
@@ -33,6 +43,16 @@ function formatPreviewTime(sentAt: Date) {
   <p v-if="connectionError && !selectedChat" role="alert" class="mb-3 text-error">
     {{ connectionError }}
   </p>
+  <div v-if="listError && !selectedChat" role="alert" class="mb-3 text-error">
+    {{ listError }}
+    <button
+      type="button"
+      class="p-2 text-ink underline focus-visible:outline-accent"
+      @click="loadChats"
+    >
+      Повторить
+    </button>
+  </div>
   <section
     v-if="selectedChat"
     aria-labelledby="chat-heading"
@@ -77,6 +97,11 @@ function formatPreviewTime(sentAt: Date) {
       <ChatHistory
         :messages="selectedChat.messages"
         :show-sender="!selectedChat.recipientUsername"
+        :is-loading="selectedChat.isLoading"
+        :has-more="selectedChat.hasMore"
+        :error="selectedChat.historyError"
+        @load-older="loadHistory(selectedChat, true)"
+        @retry="loadHistory(selectedChat, selectedChat.retryOlder)"
       />
       <MessageComposer
         v-model="selectedChat.draft"
@@ -88,6 +113,7 @@ function formatPreviewTime(sentAt: Date) {
       />
     </div>
   </section>
+  <p v-else-if="isLoading && !chats.length" role="status" class="text-muted">Загружаем чаты…</p>
   <ul
     v-else-if="chatList.length"
     aria-label="Список чатов"
@@ -131,5 +157,5 @@ function formatPreviewTime(sentAt: Date) {
       </RouterLink>
     </li>
   </ul>
-  <EmptySectionView v-else icon="chats" heading="Чатов пока нет" />
+  <EmptySectionView v-else-if="!listError" icon="chats" heading="Чатов пока нет" />
 </template>

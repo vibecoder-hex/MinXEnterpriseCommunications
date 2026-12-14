@@ -1,10 +1,11 @@
+using MinXEnterpriseCommunications.Application.Models;
 using MinXEnterpriseCommunications.Domain.Models;
 
 namespace MinXEnterpriseCommunications.Application.Interfaces;
 
 public interface IChatQueryRepository
 {
-    Task<List<Chat>> GetAllChats();
+    Task<List<ChatDto>> GetPrivateChats(Guid userUuid, CancellationToken cancellationToken = default);
     Task<Chat?> GetChatByUserUuids(Guid firstUserUuid, Guid secondUserUuid);
 }
 

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using MinXEnterpriseCommunications.Domain.Models;
 using MinXEnterpriseCommunications.Domain.Enums;
 using MinXEnterpriseCommunications.Application.Interfaces;
+using MinXEnterpriseCommunications.Application.Models;
 
 namespace MinXEnterpriseCommunications.Infrastructure.Repositories;
 
@@ -15,11 +16,24 @@ public class ChatQueryRepository : IChatQueryRepository
         _dbContext = dbContext;
     }
 
-    public async Task<List<Chat>> GetAllChats()
+    public async Task<List<ChatDto>> GetPrivateChats(Guid userUuid, CancellationToken cancellationToken = default)
     {
         return await _dbContext.Chats
             .AsNoTracking()
-            .ToListAsync();
+            .Where(chat => chat.Type == ChatType.Private
+                && chat.ChatMembers.Count == 2
+                && chat.ChatMembers.Any(member => member.UserUuid == userUuid))
+            .Select(chat => new ChatDto(
+                chat.ChatUuid,
+                chat.ChatMembers.Where(member => member.UserUuid != userUuid)
+                    .Select(member => member.User.Username).First(),
+                chat.CreationTime,
+                chat.Messages.OrderByDescending(message => message.SendingTime)
+                    .ThenByDescending(message => message.MessageUuid)
+                    .Select(message => new MessageDto(message.MessageUuid, message.Text,
+                        message.SendingTime, message.SenderUuid == userUuid))
+                    .FirstOrDefault()))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<Chat?> GetChatByUserUuids(Guid firstUserUuid, Guid secondUserUuid)

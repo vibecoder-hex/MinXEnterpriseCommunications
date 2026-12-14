@@ -84,12 +84,16 @@ builder.Services.AddScoped<IUserQueryRepository, UserQueryRepository>();
 builder.Services.AddScoped<IUserCommandRepository, UserCommandRepository>();
 builder.Services.AddScoped<IChatQueryRepository, ChatQueryRepository>();
 builder.Services.AddScoped<IChatCommandRepository, ChatCommandRepository>();
+builder.Services.AddScoped<IMessageQueryRepository, MessageQueryRepository>();
+builder.Services.AddScoped<IMessageCommandRepository, MessageCommandRepository>();
 builder.Services.AddScoped<ITokenProvider, JwtTokenProvider>();
 
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 builder.Services.AddScoped<IUserQueryService, UserQueryService>();
 builder.Services.AddScoped<IUserCommandService, UserCommandService>();
 builder.Services.AddScoped<IChatCommandService, ChatCommandService>();
+builder.Services.AddScoped<IChatQueryService, ChatQueryService>();
+builder.Services.AddScoped<IMessageCommandService, MessageCommandService>();
 
 var app = builder.Build();
 
