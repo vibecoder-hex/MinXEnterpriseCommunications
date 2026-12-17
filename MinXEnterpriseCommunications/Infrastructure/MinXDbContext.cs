@@ -15,6 +15,8 @@ public partial class MinXDbContext : DbContext
 
     public virtual DbSet<ChatMember> ChatMembers { get; set; }
 
+    public virtual DbSet<Contact> Contacts { get; set; }
+
     public virtual DbSet<Message> Messages { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
@@ -31,6 +33,9 @@ public partial class MinXDbContext : DbContext
                 .ValueGeneratedNever()
                 .HasColumnName("chat_uuid");
             entity.Property(e => e.CreationTime).HasColumnName("creation_time");
+            entity.Property(e => e.Name)
+                .HasMaxLength(256)
+                .HasColumnName("name");
             entity.Property(e => e.MediaUrl)
                 .HasMaxLength(512)
                 .HasColumnName("media_url");
@@ -61,6 +66,32 @@ public partial class MinXDbContext : DbContext
                 .HasForeignKey(d => d.UserUuid)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_chat_member_user");
+        });
+
+        modelBuilder.Entity<Contact>(entity =>
+        {
+            entity.HasKey(e => e.ContactUuid).HasName("contact_pkey");
+
+            entity.ToTable("contact");
+
+            entity.HasIndex(e => e.UserUuid, "fki_fk_contact_user");
+            entity.HasIndex(e => new { e.OwnerUuid, e.UserUuid }, "idx_unq_contact_owner_user").IsUnique();
+
+            entity.Property(e => e.ContactUuid)
+                .ValueGeneratedNever()
+                .HasColumnName("contact_uuid");
+            entity.Property(e => e.OwnerUuid).HasColumnName("owner_uuid");
+            entity.Property(e => e.UserUuid).HasColumnName("user_uuid");
+
+            entity.HasOne(d => d.Owner).WithMany()
+                .HasForeignKey(d => d.OwnerUuid)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("fk_contact_owner");
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserUuid)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_contact_user");
         });
 
         modelBuilder.Entity<Message>(entity =>

@@ -29,6 +29,7 @@ public class MessageQueryRepository : IMessageQueryRepository
 
         var messages = _dbContext.Messages
             .AsNoTracking()
+            .Include(message => message.SenderUu)
             .Where(message => message.ChatUuid == chatUuid
                 && message.ChatUu.ChatMembers.Any(member => member.UserUuid == userUuid));
 

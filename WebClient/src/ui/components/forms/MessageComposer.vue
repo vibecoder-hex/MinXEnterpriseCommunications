@@ -7,7 +7,6 @@ import ClientIcon from '@/ui/components/ClientIcon.vue'
 const props = defineProps<{
   error: string
   isSubmitting: boolean
-  disabled: boolean
 }>()
 
 const emit = defineEmits<{
@@ -19,7 +18,7 @@ const draft = defineModel<string>({ required: true })
 const attachments = useTemplateRef<HTMLDetailsElement>('attachments')
 const messageId = useId()
 const errorId = `${messageId}-error`
-const isSendDisabled = computed(() => props.disabled || props.isSubmitting || !draft.value.trim())
+const isSendDisabled = computed(() => props.isSubmitting || !draft.value.trim())
 
 function submit() {
   if (isSendDisabled.value) return
@@ -100,7 +99,6 @@ function closeAttachments() {
           v-model="draft"
           rows="1"
           placeholder="Введите текст"
-          :disabled="disabled"
           :aria-invalid="error ? true : undefined"
           :aria-describedby="error ? errorId : undefined"
           class="field-sizing-content max-h-24 min-h-[2.875rem] w-full resize-none rounded-control px-4 py-3 text-sm leading-5 outline-none placeholder:text-ink/65 disabled:cursor-not-allowed"
@@ -120,7 +118,6 @@ function closeAttachments() {
         <span class="sr-only sm:not-sr-only">Отправить</span>
       </PrimaryButton>
     </div>
-    <p v-if="disabled" class="mt-2 text-sm text-muted">Отправка в группу пока недоступна.</p>
     <p v-if="error" :id="errorId" role="alert" class="mt-2 text-sm font-medium text-error">
       {{ error }}
     </p>

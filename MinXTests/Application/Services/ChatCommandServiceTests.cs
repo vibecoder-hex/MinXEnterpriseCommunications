@@ -14,13 +14,57 @@ public class ChatCommandServiceTests
 
     private readonly Mock<IChatQueryRepository> _chatQueryRepository = new(MockBehavior.Strict);
     private readonly Mock<IChatCommandRepository> _chatCommandRepository = new(MockBehavior.Strict);
+    private readonly Mock<IUserQueryRepository> _users = new(MockBehavior.Strict);
     private readonly ChatCommandService _sut;
     private bool _privateChatLockHeld;
 
     public ChatCommandServiceTests()
     {
         _sut = new ChatCommandService(_chatQueryRepository.Object, _chatCommandRepository.Object,
-            Mock.Of<IUserQueryRepository>());
+            _users.Object);
+    }
+
+    [Fact]
+    public async Task CreateGroupChat_SavesCreatorAndDistinctMembersTogether()
+    {
+        var thirdUuid = Guid.NewGuid();
+        _users.Setup(r => r.UsersExist(new[] { SenderUuid, RecipientUuid, thirdUuid })).ReturnsAsync(true);
+        Chat? saved = null;
+        _chatCommandRepository.Setup(r => r.AddChat(It.IsAny<Chat>()))
+            .Callback<Chat>(chat => saved = chat).Returns(Task.CompletedTask);
+        _chatCommandRepository.Setup(r => r.SaveChanges()).Returns(Task.CompletedTask);
+
+        var result = await _sut.CreateGroupChat(SenderUuid, [RecipientUuid, SenderUuid, thirdUuid, RecipientUuid],
+            "  Команда  ");
+
+        var chatUuid = Assert.IsType<Guid>(result.Value);
+        Assert.NotNull(saved);
+        Assert.Equal(chatUuid, saved.ChatUuid);
+        Assert.Equal(ChatType.Public, saved.Type);
+        Assert.Equal("Команда", saved.Name);
+        Assert.Equal(new[] { SenderUuid, RecipientUuid, thirdUuid }, saved.ChatMembers.Select(m => m.UserUuid));
+        Assert.All(saved.ChatMembers, member => Assert.Equal(chatUuid, member.ChatUuid));
+        _chatCommandRepository.Verify(r => r.SaveChanges(), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateGroupChat_UnknownUser_DoesNotSaveGroup()
+    {
+        _users.Setup(r => r.UsersExist(new[] { SenderUuid, RecipientUuid })).ReturnsAsync(false);
+
+        var result = await _sut.CreateGroupChat(SenderUuid, [RecipientUuid]);
+
+        Assert.IsType<InvalidChatParticipants>(result.Value);
+        _chatCommandRepository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task CreateGroupChat_OnlyCreator_DoesNotSaveGroup()
+    {
+        var result = await _sut.CreateGroupChat(SenderUuid, [SenderUuid]);
+
+        Assert.IsType<InvalidChatParticipants>(result.Value);
+        _chatCommandRepository.VerifyNoOtherCalls();
     }
 
     public static TheoryData<Guid, Guid> InvalidParticipants => new()

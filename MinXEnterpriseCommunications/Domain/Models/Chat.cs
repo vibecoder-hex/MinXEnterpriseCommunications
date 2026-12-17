@@ -8,6 +8,8 @@ public partial class Chat
 
     public DateTime CreationTime { get; set; }
 
+    public string? Name { get; set; }
+
     public string? MediaUrl { get; set; }
     
     public ChatType Type { get; set; }

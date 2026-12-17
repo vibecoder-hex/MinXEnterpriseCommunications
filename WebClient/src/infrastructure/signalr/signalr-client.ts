@@ -6,6 +6,7 @@ const chatHubUrl = `${(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+
 
 export function createChatClient(
   receiveMessage: (senderUsername: string, message: string) => void,
+  receiveGroupMessage: (chatUuid: string, isMine: boolean) => void,
   reconnect: () => void,
 ) {
   const connection = new HubConnectionBuilder()
@@ -14,6 +15,7 @@ export function createChatClient(
     .build()
 
   connection.on('ReceiveMessage', receiveMessage)
+  connection.on('ReceiveGroupMessage', receiveGroupMessage)
   connection.onclose(reconnect)
 
   let connecting: Promise<void> | undefined
@@ -33,10 +35,16 @@ export function createChatClient(
     await connection.invoke<void>('SendMessageToUser', targetUsername, message)
   }
 
+  async function sendMessageToGroup(chatUuid: string, message: string) {
+    await connect()
+    await connection.invoke<void>('SendMessageToGroup', chatUuid, message)
+  }
+
   function disconnect() {
     connection.off('ReceiveMessage', receiveMessage)
+    connection.off('ReceiveGroupMessage', receiveGroupMessage)
     return connection.stop()
   }
 
-  return { connect, sendMessageToUser, disconnect }
+  return { connect, sendMessageToUser, sendMessageToGroup, disconnect }
 }

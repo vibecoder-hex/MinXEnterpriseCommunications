@@ -12,3 +12,11 @@ export interface PrivateChatDto {
   recipientUuid: string
   recipientUsername: string
 }
+
+export interface GroupChatDto {
+  chatUuid: string
+  name: string | null
+  creationTime: string
+  userUuids: string[]
+  lastMessage?: MessageDto | null
+}

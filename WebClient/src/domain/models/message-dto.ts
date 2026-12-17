@@ -3,6 +3,7 @@ export interface MessageDto {
   text: string
   sendingTime: string
   isMine: boolean
+  senderUsername?: string | null
 }
 
 export interface MessagePageDto {

@@ -18,7 +18,7 @@ public class MessageCommandServiceTests
 
     public MessageCommandServiceTests()
     {
-        _sut = new MessageCommandService(_chats.Object, _messages.Object);
+        _sut = new MessageCommandService(_chats.Object, _messages.Object, Mock.Of<IChatQueryRepository>());
     }
 
     [Fact]

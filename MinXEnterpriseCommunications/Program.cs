@@ -82,6 +82,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IUserQueryRepository, UserQueryRepository>();
 builder.Services.AddScoped<IUserCommandRepository, UserCommandRepository>();
+builder.Services.AddScoped<IContactQueryRepository, ContactQueryRepository>();
+builder.Services.AddScoped<IContactCommandRepository, ContactCommandRepository>();
 builder.Services.AddScoped<IChatQueryRepository, ChatQueryRepository>();
 builder.Services.AddScoped<IChatCommandRepository, ChatCommandRepository>();
 builder.Services.AddScoped<IMessageQueryRepository, MessageQueryRepository>();
@@ -91,6 +93,8 @@ builder.Services.AddScoped<ITokenProvider, JwtTokenProvider>();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 builder.Services.AddScoped<IUserQueryService, UserQueryService>();
 builder.Services.AddScoped<IUserCommandService, UserCommandService>();
+builder.Services.AddScoped<IContactQueryService, ContactQueryService>();
+builder.Services.AddScoped<IContactCommandService, ContactCommandService>();
 builder.Services.AddScoped<IChatCommandService, ChatCommandService>();
 builder.Services.AddScoped<IChatQueryService, ChatQueryService>();
 builder.Services.AddScoped<IMessageCommandService, MessageCommandService>();

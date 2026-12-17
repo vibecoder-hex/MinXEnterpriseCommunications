@@ -15,6 +15,7 @@ const isMenuCollapsed = ref(false)
 
 const sections = [
   { path: '/chats', label: 'Чаты', icon: 'chats' },
+  { path: '/groups', label: 'Группы', icon: 'groups' },
   { path: '/calls', label: 'Звонки', icon: 'calls' },
   { path: '/contacts', label: 'Контакты', icon: 'contacts' },
   { path: '/profile', label: 'Профиль', icon: 'profile' },
@@ -72,14 +73,14 @@ watch(
       <nav
         id="client-menu"
         aria-label="Основное меню"
-        class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 gap-1 border-t border-panel-accent/20 bg-panel px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-on-panel max-md:group-has-[[data-chat-detail]]/client:hidden md:static md:mt-6 md:flex md:flex-1 md:flex-col md:gap-2 md:border-0 md:bg-transparent md:p-0"
+        class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 gap-0 sm:gap-1 border-t border-panel-accent/20 bg-panel px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-on-panel max-md:group-has-[[data-chat-detail]]/client:hidden md:static md:mt-6 md:flex md:flex-1 md:flex-col md:gap-2 md:border-0 md:bg-transparent md:p-0"
       >
         <RouterLink
           v-for="section in sections"
           :key="section.path"
           :to="section.path"
           exact-active-class="bg-panel-accent text-black"
-          class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-control px-1 py-2 text-xs font-semibold transition-colors hover:bg-panel-light hover:text-on-panel focus-visible:outline-2 focus-visible:outline-panel-accent md:flex-row md:text-sm"
+          class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-control px-0 py-2 text-[11px] sm:px-1 sm:text-xs font-semibold transition-colors hover:bg-panel-light hover:text-on-panel focus-visible:outline-2 focus-visible:outline-panel-accent md:flex-row md:text-sm"
           :class="{
             'md:justify-start md:gap-3 md:px-4': !isMenuCollapsed,
             'md:mt-auto': section.icon === 'profile',

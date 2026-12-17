@@ -11,10 +11,10 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 
 import type { ChatMessage } from '@/domain/models/chat'
-import type { ChatDto } from '@/domain/models/chat-dto'
+import type { ChatDto, GroupChatDto } from '@/domain/models/chat-dto'
 import type { MessageDto } from '@/domain/models/message-dto'
 import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
-import { getChats } from '@/infrastructure/http/requests/chat-requests'
+import { deleteChat, getChats, getGroupChats } from '@/infrastructure/http/requests/chat-requests'
 import { getMessages } from '@/infrastructure/http/requests/message-requests'
 import { endSession, getToken } from '@/infrastructure/session'
 import { createChatClient } from '@/infrastructure/signalr/signalr-client'
@@ -38,23 +38,27 @@ function toMessage(message: MessageDto, username: string): ChatMessage {
     messageUuid: message.messageUuid,
     text: message.text,
     sentAt: new Date(message.sendingTime),
-    senderName: message.isMine ? undefined : username,
+    senderName: message.isMine ? undefined : (message.senderUsername ?? username),
   }
 }
 
-function createChat(dto: ChatDto) {
+function createChat(dto: ChatDto | GroupChatDto) {
+  const title = 'name' in dto ? dto.name || 'Групповой чат' : dto.recipientUsername
+  const recipientUsername = 'recipientUsername' in dto ? dto.recipientUsername : ''
   return {
     id: dto.chatUuid,
-    title: dto.recipientUsername,
-    initials: dto.recipientUsername.charAt(0).toUpperCase(),
-    recipientUsername: dto.recipientUsername,
+    title,
+    initials: title.charAt(0).toUpperCase(),
+    recipientUsername,
     createdAt: new Date(dto.creationTime),
-    lastMessage: dto.lastMessage ? toMessage(dto.lastMessage, dto.recipientUsername) : undefined,
+    lastMessage: dto.lastMessage ? toMessage(dto.lastMessage, recipientUsername) : undefined,
     messages: [] as ChatMessage[],
     unreadCount: 0,
     draft: '',
     error: '',
     isSubmitting: false,
+    isDeleting: false,
+    deleteError: '',
     historyError: '',
     retryOlder: false,
     isLoading: false,
@@ -75,8 +79,9 @@ function createChatSession() {
   const listError = ref('')
   const connectionError = ref('')
   const request = new AbortController()
-  const chatClient = createChatClient(receiveMessage, reconnect)
+  const chatClient = createChatClient(receiveMessage, receiveGroupMessage, reconnect)
   const pendingUnread = new Map<string, number>()
+  const pendingGroupUnread = new Map<string, number>()
   let retry: number | undefined
   let retryDelay = 3000
   let listVersion = 0
@@ -127,7 +132,10 @@ function createChatSession() {
     listError.value = ''
     isLoading.value = true
     try {
-      const data = await getChats(getToken(), request.signal)
+      const [data, groups] = await Promise.all([
+        getChats(getToken(), request.signal),
+        getGroupChats(getToken(), request.signal),
+      ])
       if (request.signal.aborted || version !== listVersion) return
 
       const existing = new Map(chats.value.map((chat) => [chat.id, chat]))
@@ -146,6 +154,13 @@ function createChatSession() {
           : undefined
         return chat
       })
+      for (const group of groups) {
+        const chat = existing.get(group.chatUuid) ?? createChat(group)
+        chat.lastMessage = group.lastMessage ? toMessage(group.lastMessage, '') : undefined
+        chat.unreadCount += pendingGroupUnread.get(group.chatUuid) ?? 0
+        pendingGroupUnread.delete(group.chatUuid)
+        chats.value.push(chat)
+      }
       if (active && active === selectedChat.value) void loadHistory(active)
     } catch (error) {
       if (request.signal.aborted || version !== listVersion || sessionExpired(error)) return
@@ -208,31 +223,77 @@ function createChatSession() {
     void loadHistory(chat)
   }
 
+  function receiveGroupMessage(chatUuid: string, isMine: boolean) {
+    const chat = chats.value.find((item) => item.id === chatUuid)
+    if (!chat) {
+      if (!isMine) pendingGroupUnread.set(chatUuid, (pendingGroupUnread.get(chatUuid) ?? 0) + 1)
+      void loadChats()
+      return
+    }
+
+    if (!isMine && chat !== selectedChat.value) chat.unreadCount += 1
+    void loadHistory(chat)
+  }
+
   async function sendMessage(text: string) {
     const chat = selectedChat.value
-    if (!chat?.recipientUsername || chat.isSubmitting) return
+    if (!chat || chat.isSubmitting || chat.isDeleting) return
 
     const draft = chat.draft
     chat.error = ''
     chat.isSubmitting = true
 
     try {
-      await chatClient.sendMessageToUser(chat.recipientUsername, text)
+      if (chat.recipientUsername) {
+        await chatClient.sendMessageToUser(chat.recipientUsername, text)
+        void loadHistory(chat)
+      } else {
+        await chatClient.sendMessageToGroup(chat.id, text)
+      }
       connectionError.value = ''
-      void loadHistory(chat)
       // Не стираем черновик, если пользователь изменил его за время отправки.
       if (chat.draft === draft) chat.draft = ''
     } catch {
-      chat.error = 'Не удалось отправить сообщение. Проверьте подключение и логин получателя.'
+      chat.error = 'Не удалось отправить сообщение. Попробуйте ещё раз.'
     } finally {
       chat.isSubmitting = false
     }
+  }
+
+  async function removeChat(chat: Chat) {
+    if (chat.isDeleting || chat.isSubmitting) return
+    const question = chat.recipientUsername
+      ? `Удалить чат с «${chat.title}» и всю переписку у обоих участников?`
+      : `Выйти из группы «${chat.title}»? Переписка сохранится у остальных участников.`
+    if (!window.confirm(question)) return
+
+    chat.isDeleting = true
+    chat.deleteError = ''
+    try {
+      await deleteChat(chat.id, getToken(), request.signal)
+    } catch (error) {
+      if (request.signal.aborted || sessionExpired(error)) return
+      if (!(error instanceof HttpError) || error.status !== HttpStatusCode.NotFound) {
+        chat.deleteError = chat.recipientUsername
+          ? 'Не удалось удалить чат. Попробуйте ещё раз.'
+          : 'Не удалось выйти из группы. Попробуйте ещё раз.'
+        return
+      }
+    } finally {
+      chat.isDeleting = false
+    }
+
+    if (request.signal.aborted) return
+    chats.value = chats.value.filter((item) => item.id !== chat.id)
+    void loadChats()
+    if (selectedChatId.value === chat.id) await router.replace('/chats')
   }
 
   return {
     chats,
     selectedChat,
     sendMessage,
+    removeChat,
     connectionError,
     isLoading,
     listError,

@@ -5,6 +5,7 @@ namespace MinXEnterpriseCommunications.Application.Interfaces;
 
 public interface IUserQueryRepository
 {
+    Task<bool> UsersExist(Guid[] userUuids);
     Task<UserProfileDto?> GetUserProfileDataByUsername(string username);
     Task<User?> GetUserByUsername(string username);
     Task<List<User>> SearchUsersByUsername(string username, CancellationToken cancellationToken = default);

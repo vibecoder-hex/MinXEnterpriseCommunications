@@ -2,6 +2,7 @@
 defineProps<{
   name:
     | 'chats'
+    | 'groups'
     | 'calls'
     | 'contacts'
     | 'profile'
@@ -13,6 +14,7 @@ defineProps<{
     | 'media'
     | 'document'
     | 'send'
+    | 'trash'
 }>()
 </script>
 
@@ -36,6 +38,10 @@ defineProps<{
       v-else-if="name === 'calls'"
       d="m7.5 3 2.1 4.7a1 1 0 0 1-.2 1.1l-1.6 1.7a15 15 0 0 0 5.7 5.7l1.7-1.6a1 1 0 0 1 1.1-.2l4.7 2.1v2a2.5 2.5 0 0 1-2.8 2.5C10.3 20.1 3.9 13.7 3 5.8A2.5 2.5 0 0 1 5.5 3z"
     />
+    <template v-else-if="name === 'groups'">
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0zM16 5a3.5 3.5 0 0 1 0 7m1 2a6 6 0 0 1 4.5 6h-3" />
+    </template>
     <template v-else-if="name === 'contacts'">
       <rect x="5" y="2.5" width="15" height="19" rx="3" />
       <path d="M3 7h3m-3 5h3m-3 5h3m3.3-.8a3.7 3.7 0 0 1 6.4 0" />
@@ -70,6 +76,7 @@ defineProps<{
       d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zm0 0v5h5m-10 5h6m-6 4h6"
     />
     <path v-else-if="name === 'send'" d="m21 3-6.5 18-3.8-7.7L3 9.5zM21 3l-10.3 10.3" />
+    <path v-else-if="name === 'trash'" d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
     <template v-else>
       <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m5-13 5 5-5 5m-6-5h11" />
     </template>

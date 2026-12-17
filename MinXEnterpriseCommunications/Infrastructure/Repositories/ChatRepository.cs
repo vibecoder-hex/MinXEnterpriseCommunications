@@ -16,6 +16,45 @@ public class ChatQueryRepository : IChatQueryRepository
         _dbContext = dbContext;
     }
 
+    public async Task<List<Guid>> GetGroupMemberUuids(Guid chatUuid, Guid userUuid,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Chats
+            .AsNoTracking()
+            .Where(chat => chat.ChatUuid == chatUuid && chat.Type == ChatType.Public
+                && chat.ChatMembers.Any(member => member.UserUuid == userUuid))
+            .SelectMany(chat => chat.ChatMembers.Select(member => member.UserUuid))
+            .Distinct()
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> IsChatMember(Guid chatUuid, Guid userUuid, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.ChatMembers
+            .AsNoTracking()
+            .AnyAsync(member => member.ChatUuid == chatUuid && member.UserUuid == userUuid, cancellationToken);
+    }
+
+    public async Task<List<GroupChatDto>> GetGroupChats(Guid userUuid, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Chats
+            .AsNoTracking()
+            .Where(chat => chat.Type == ChatType.Public
+                && chat.ChatMembers.Any(member => member.UserUuid == userUuid))
+            .OrderByDescending(chat => chat.CreationTime)
+            .Select(chat => new GroupChatDto(
+                chat.ChatUuid,
+                chat.CreationTime,
+                chat.ChatMembers.Select(member => member.UserUuid).ToList(),
+                chat.Name,
+                chat.Messages.OrderByDescending(message => message.SendingTime)
+                    .ThenByDescending(message => message.MessageUuid)
+                    .Select(message => new MessageDto(message.MessageUuid, message.Text,
+                        message.SendingTime, message.SenderUuid == userUuid, message.SenderUu.Username))
+                    .FirstOrDefault()))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<ChatDto>> GetPrivateChats(Guid userUuid, CancellationToken cancellationToken = default)
     {
         return await _dbContext.Chats
@@ -81,16 +120,36 @@ public class ChatCommandRepository : IChatCommandRepository
         await _dbContext.Chats.AddAsync(chat);
     }
 
-    public async Task DeleteChat(Guid chatUuid)
+    public async Task<bool> DeleteChat(Guid chatUuid, Guid userUuid, CancellationToken cancellationToken = default)
     {
         var chat = await _dbContext.Chats
             .Include(chat => chat.ChatMembers)
-            .FirstOrDefaultAsync(chat => chat.ChatUuid == chatUuid);
+            .FirstOrDefaultAsync(chat => chat.ChatUuid == chatUuid
+                && chat.ChatMembers.Any(member => member.UserUuid == userUuid), cancellationToken);
         if (chat == null)
-            return;
+            return false;
 
-        _dbContext.ChatMembers.RemoveRange(chat.ChatMembers);
-        _dbContext.Chats.Remove(chat);
+        if (chat.Type == ChatType.Private)
+        {
+            _dbContext.ChatMembers.RemoveRange(chat.ChatMembers);
+            _dbContext.Chats.Remove(chat);
+        }
+        else
+        {
+            // Leaving a group does not remove its history for the other members.
+            var member = chat.ChatMembers.Single(member => member.UserUuid == userUuid);
+            _dbContext.ChatMembers.Remove(member);
+        }
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
     }
 
     public async Task SaveChanges()

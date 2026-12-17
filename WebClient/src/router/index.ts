@@ -5,6 +5,7 @@ import ChatsView from '@/ui/views/ChatsView.vue'
 import ClientView from '@/ui/views/ClientView.vue'
 import ContactsView from '@/ui/views/ContactsView.vue'
 import EmptySectionView from '@/ui/views/EmptySectionView.vue'
+import GroupsView from '@/ui/views/GroupsView.vue'
 import LoginView from '@/ui/views/LoginView.vue'
 import ProfileView from '@/ui/views/ProfileView.vue'
 import RegisterView from '@/ui/views/RegisterView.vue'
@@ -22,6 +23,7 @@ const router = createRouter({
       children: [
         { path: '', redirect: '/chats' },
         { path: 'chats', name: 'Чаты', component: ChatsView },
+        { path: 'groups', name: 'Группы', component: GroupsView },
         {
           path: 'calls',
           name: 'Звонки',

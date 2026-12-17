@@ -15,6 +15,16 @@ public class ChatQueryService : IChatQueryService
         _messageQueryRepository = messageQueryRepository;
     }
 
+    public async Task<bool> IsChatMember(Guid chatUuid, Guid userUuid, CancellationToken cancellationToken = default)
+    {
+        return await _chatQueryRepository.IsChatMember(chatUuid, userUuid, cancellationToken);
+    }
+
+    public async Task<List<GroupChatDto>> GetGroupChats(Guid userUuid, CancellationToken cancellationToken = default)
+    {
+        return await _chatQueryRepository.GetGroupChats(userUuid, cancellationToken);
+    }
+
     public async Task<List<ChatDto>> GetPrivateChats(Guid userUuid, CancellationToken cancellationToken = default)
     {
         var chats = await _chatQueryRepository.GetPrivateChats(userUuid, cancellationToken);
@@ -39,7 +49,7 @@ public class ChatQueryService : IChatQueryService
         var page = messages.Take(PageSize)
             .Reverse()
             .Select(message => new MessageDto(message.MessageUuid, message.Text,
-                message.SendingTime, message.SenderUuid == userUuid))
+                message.SendingTime, message.SenderUuid == userUuid, message.SenderUu?.Username))
             .ToList();
 
         return new MessagePageDto(page, messages.Count > PageSize);

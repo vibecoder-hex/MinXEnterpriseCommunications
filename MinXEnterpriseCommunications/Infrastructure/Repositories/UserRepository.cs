@@ -14,6 +14,15 @@ public class UserQueryRepository : IUserQueryRepository
         _dbContext = dbContext;
     }
 
+    public async Task<bool> UsersExist(Guid[] userUuids)
+    {
+        var count = await _dbContext.Users
+            .AsNoTracking()
+            .CountAsync(user => userUuids.Contains(user.UserUuid));
+
+        return count == userUuids.Length;
+    }
+
     public async Task<User?> GetUserByUsername(string username)
     {
         return await _dbContext.Users

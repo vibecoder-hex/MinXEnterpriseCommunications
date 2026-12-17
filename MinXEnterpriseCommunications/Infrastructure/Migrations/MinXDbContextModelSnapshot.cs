@@ -17,7 +17,7 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207215407_DropRedundantChatMemberUserIndex";
+    public override string LastMigrationId => "20261217193444_AddContactOwner";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -46,6 +46,11 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(512)
                     .HasColumnType("character varying(512)")
                     .HasColumnName("media_url");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("name");
 
                 b.Property<ChatType>("Type")
                     .HasColumnType("chat_type")
@@ -80,6 +85,31 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("chat_member");
+            });
+
+        modelBuilder.Entity("MinXEnterpriseCommunications.Domain.Models.Contact", b =>
+            {
+                b.Property<Guid>("ContactUuid")
+                    .HasColumnType("uuid")
+                    .HasColumnName("contact_uuid");
+
+                b.Property<Guid?>("OwnerUuid")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_uuid");
+
+                b.Property<Guid>("UserUuid")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_uuid");
+
+                b.HasKey("ContactUuid")
+                    .HasName("contact_pkey");
+
+                b.HasIndex(new[] { "UserUuid" }, "fki_fk_contact_user");
+
+                b.HasIndex(new[] { "OwnerUuid", "UserUuid" }, "idx_unq_contact_owner_user")
+                    .IsUnique();
+
+                b.ToTable("contact");
             });
 
         modelBuilder.Entity("MinXEnterpriseCommunications.Domain.Models.Message", b =>
@@ -203,6 +233,25 @@ partial class MinXDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_chat_member_user");
 
                 b.Navigation("Chat");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("MinXEnterpriseCommunications.Domain.Models.Contact", b =>
+            {
+                b.HasOne("MinXEnterpriseCommunications.Domain.Models.User", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerUuid")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_contact_owner");
+
+                b.HasOne("MinXEnterpriseCommunications.Domain.Models.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserUuid")
+                    .IsRequired()
+                    .HasConstraintName("fk_contact_user");
+
+                b.Navigation("Owner");
 
                 b.Navigation("User");
             });
