@@ -7,14 +7,14 @@ using Moq;
 
 namespace MinXEnterpriseCommunications.Application.Tests;
 
-public class UserManagementServiceTests
+public class UserQueryServiceTests
 {
     private readonly Mock<IUserQueryRepository> _users = new(MockBehavior.Strict);
-    private readonly UserManagementService _sut;
+    private readonly UserQueryService _sut;
 
-    public UserManagementServiceTests()
+    public UserQueryServiceTests()
     {
-        _sut = new UserManagementService(_users.Object);
+        _sut = new UserQueryService(_users.Object);
     }
 
     [Theory]

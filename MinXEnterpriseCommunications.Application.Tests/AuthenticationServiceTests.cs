@@ -11,13 +11,14 @@ namespace MinXEnterpriseCommunications.Application.Tests;
 public class AuthenticationServiceTests
 {
     private readonly Mock<IUserQueryRepository> _users = new(MockBehavior.Strict);
+    private readonly Mock<IUserCommandRepository> _userCommandRepository = new(MockBehavior.Strict);
     private readonly Mock<ITokenProvider> _tokens = new(MockBehavior.Strict);
     private readonly Mock<IPasswordHasher<User>> _passwords = new(MockBehavior.Strict);
     private readonly AuthenticationService _sut;
 
     public AuthenticationServiceTests()
     {
-        _sut = new AuthenticationService(_tokens.Object, _users.Object, _passwords.Object);
+        _sut = new AuthenticationService(_tokens.Object, _users.Object, _userCommandRepository.Object, _passwords.Object);
     }
 
     [Theory]
@@ -32,6 +33,8 @@ public class AuthenticationServiceTests
         _passwords.Setup(x => x.VerifyHashedPassword(user, user.PasswordHash, "correct-password"))
             .Returns(verification);
         _tokens.Setup(x => x.GetToken(user)).Returns("issued-access-token");
+        if (verification == PasswordVerificationResult.SuccessRehashNeeded)
+            _userCommandRepository.Setup(x => x.GetUserForUpdate("ivan")).ReturnsAsync((User?)null);
 
         // Act
         var result = await _sut.Login(new LoginDto("ivan", "correct-password"));
