@@ -44,9 +44,12 @@
       dockerfile: WebClient/Dockerfile.prod
     ports:
       - "80:80"
+      - "443:443"
     depends_on:
       - minx_api
     restart: unless-stopped
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
 
 volumes:
   minx_prod_db:
