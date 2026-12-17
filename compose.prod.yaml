@@ -17,7 +17,7 @@
       retries: 15
 
   minx_api:
-    image: minxenterprisecommunications
+    image: vibecoderhex/minxenterprisecommunications:latest
     build:
       context: .
       dockerfile: MinXEnterpriseCommunications/Dockerfile
@@ -35,8 +35,10 @@
     depends_on:
       db:
         condition: service_healthy
+    restart: unless-stopped
 
   nginx:
+    image: vibecoderhex/minxclient:latest
     build:
       context: .
       dockerfile: WebClient/Dockerfile.prod
@@ -44,6 +46,7 @@
       - "80:80"
     depends_on:
       - minx_api
+    restart: unless-stopped
 
 volumes:
   minx_prod_db:
