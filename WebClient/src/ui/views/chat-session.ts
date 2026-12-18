@@ -14,7 +14,12 @@ import type { ChatMessage } from '@/domain/models/chat'
 import type { ChatDto, GroupChatDto } from '@/domain/models/chat-dto'
 import type { MessageDto } from '@/domain/models/message-dto'
 import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
-import { deleteChat, getChats, getGroupChats } from '@/infrastructure/http/requests/chat-requests'
+import {
+  deleteChat,
+  getChats,
+  getGroupChats,
+  openPrivateChat,
+} from '@/infrastructure/http/requests/chat-requests'
 import { getMessages } from '@/infrastructure/http/requests/message-requests'
 import { endSession, getToken } from '@/infrastructure/session'
 import { createChatClient } from '@/infrastructure/signalr/signalr-client'
@@ -50,6 +55,7 @@ function createChat(dto: ChatDto | GroupChatDto) {
     title,
     initials: title.charAt(0).toUpperCase(),
     recipientUsername,
+    members: 'members' in dto ? dto.members : undefined,
     createdAt: new Date(dto.creationTime),
     lastMessage: dto.lastMessage ? toMessage(dto.lastMessage, recipientUsername) : undefined,
     messages: [] as ChatMessage[],
@@ -77,6 +83,9 @@ function createChatSession() {
   const selectedChat = computed(() => chats.value.find((chat) => chat.id === selectedChatId.value))
   const isLoading = ref(true)
   const listError = ref('')
+  const opening = ref(false)
+  const chatError = ref('')
+  let openRequest: AbortController | undefined
   const connectionError = ref('')
   const request = new AbortController()
   const chatClient = createChatClient(receiveMessage, receiveGroupMessage, reconnect)
@@ -85,6 +94,15 @@ function createChatSession() {
   let retry: number | undefined
   let retryDelay = 3000
   let listVersion = 0
+
+  watch(
+    () => route.fullPath,
+    () => {
+      openRequest?.abort()
+      opening.value = false
+      chatError.value = ''
+    },
+  )
 
   watch(selectedChat, (chat) => {
     if (!chat) return
@@ -95,6 +113,7 @@ function createChatSession() {
   onMounted(connect)
   onUnmounted(() => {
     request.abort()
+    openRequest?.abort()
     window.clearTimeout(retry)
     void chatClient.disconnect().catch(() => undefined)
   })
@@ -156,6 +175,7 @@ function createChatSession() {
       })
       for (const group of groups) {
         const chat = existing.get(group.chatUuid) ?? createChat(group)
+        chat.members = group.members
         chat.lastMessage = group.lastMessage ? toMessage(group.lastMessage, '') : undefined
         chat.unreadCount += pendingGroupUnread.get(group.chatUuid) ?? 0
         pendingGroupUnread.delete(group.chatUuid)
@@ -235,6 +255,28 @@ function createChatSession() {
     void loadHistory(chat)
   }
 
+  async function openChat(username: string) {
+    if (opening.value) return
+    openRequest = new AbortController()
+    const { signal } = openRequest
+    opening.value = true
+    chatError.value = ''
+    try {
+      const chat = await openPrivateChat(username, getToken(), signal)
+      if (signal.aborted) return
+      void loadChats()
+      await router.push({ path: '/chats', query: { chat: chat.chatUuid } })
+    } catch (error) {
+      if (signal.aborted || sessionExpired(error)) return
+      chatError.value =
+        error instanceof HttpError && error.status === HttpStatusCode.BadRequest
+          ? 'Нельзя открыть чат с самим собой.'
+          : 'Не удалось открыть чат. Попробуйте ещё раз.'
+    } finally {
+      if (!signal.aborted) opening.value = false
+    }
+  }
+
   async function sendMessage(text: string) {
     const chat = selectedChat.value
     if (!chat || chat.isSubmitting || chat.isDeleting) return
@@ -292,6 +334,9 @@ function createChatSession() {
   return {
     chats,
     selectedChat,
+    openChat,
+    opening,
+    chatError,
     sendMessage,
     removeChat,
     connectionError,

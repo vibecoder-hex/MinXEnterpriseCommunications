@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import ClientIcon from '@/ui/components/ClientIcon.vue'
 import MessageComposer from '@/ui/components/forms/MessageComposer.vue'
 import ChatList from '@/ui/components/lists/ChatList.vue'
+import ChatMemberList from '@/ui/components/lists/ChatMemberList.vue'
 import ChatHistory from '@/ui/components/messages/ChatHistory.vue'
 import { useChatSession } from './chat-session'
 import EmptySectionView from './EmptySectionView.vue'
@@ -11,6 +12,9 @@ import EmptySectionView from './EmptySectionView.vue'
 const {
   chats,
   selectedChat,
+  openChat,
+  opening,
+  chatError,
   sendMessage,
   removeChat,
   connectionError,
@@ -42,7 +46,7 @@ const {
     class="flex h-[calc(100dvh-5.5rem)] min-h-88 min-w-0 flex-col gap-3 md:h-[calc(100dvh-3.25rem)] md:gap-5"
   >
     <header
-      class="flex shrink-0 items-center gap-2 px-4 sm:gap-3 sm:px-7 md:pr-20 md:pl-0 lg:pr-25"
+      class="relative flex shrink-0 items-center gap-2 px-4 sm:gap-3 sm:px-7 md:pr-20 md:pl-0 lg:pr-25"
     >
       <RouterLink
         to="/chats"
@@ -67,15 +71,20 @@ const {
         >
           {{ selectedChat.title }}
         </h1>
-        <p class="mt-0.5 text-sm wrap-anywhere text-muted">
-          {{
-            selectedChat.recipientUsername ? `@${selectedChat.recipientUsername}` : 'Групповой чат'
-          }}
+        <ChatMemberList
+          v-if="selectedChat.members"
+          :key="selectedChat.id"
+          :members="selectedChat.members"
+          :disabled="opening || selectedChat.isDeleting"
+          @open-chat="openChat"
+        />
+        <p v-else class="mt-0.5 text-sm wrap-anywhere text-muted">
+          {{ selectedChat.recipientUsername ? `@${selectedChat.recipientUsername}` : 'Групповой чат' }}
         </p>
       </div>
       <button
         type="button"
-        :disabled="selectedChat.isDeleting || selectedChat.isSubmitting"
+        :disabled="opening || selectedChat.isDeleting || selectedChat.isSubmitting"
         class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-control text-error hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
         :aria-label="selectedChat.recipientUsername ? 'Удалить чат' : 'Выйти из группы'"
         :title="selectedChat.recipientUsername ? 'Удалить чат' : 'Выйти из группы'"
@@ -84,6 +93,8 @@ const {
         <ClientIcon :name="selectedChat.recipientUsername ? 'trash' : 'logout'" class="size-5" />
       </button>
     </header>
+    <p v-if="opening" role="status" class="px-4 text-sm text-muted">Открываем чат…</p>
+    <p v-if="chatError" role="alert" class="px-4 text-sm text-error">{{ chatError }}</p>
     <p v-if="selectedChat.deleteError" role="alert" class="px-4 text-sm text-error">
       {{ selectedChat.deleteError }}
     </p>

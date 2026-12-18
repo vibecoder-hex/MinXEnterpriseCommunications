@@ -5,7 +5,6 @@ import { useRouter } from 'vue-router'
 import type { ContactDto } from '@/domain/models/contact-dto'
 import type { UserSearchItemDto } from '@/domain/models/user-search-item-dto'
 import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
-import { openPrivateChat } from '@/infrastructure/http/requests/chat-requests'
 import {
   addContact,
   deleteContact,
@@ -20,7 +19,7 @@ import { useUserSearch } from './user-search'
 
 const router = useRouter()
 const { query, users, isLoading, error } = useUserSearch()
-const { loadChats } = useChatSession()
+const { openChat, opening, chatError } = useChatSession()
 const contacts = ref<ContactDto[]>([])
 const selectedUser = ref<UserSearchItemDto>()
 const isContact = computed(() =>
@@ -33,8 +32,6 @@ const addError = ref('')
 const deleting = ref(false)
 const deleteError = ref('')
 const notice = ref('')
-const opening = ref(false)
-const chatError = ref('')
 const request = new AbortController()
 
 onMounted(loadContacts)
@@ -99,26 +96,6 @@ async function saveContact() {
 
   selectedUser.value = undefined
   await loadContacts()
-}
-
-async function openChat(username: string) {
-  if (opening.value) return
-  opening.value = true
-  chatError.value = ''
-  try {
-    const chat = await openPrivateChat(username, getToken(), request.signal)
-    if (request.signal.aborted) return
-    void loadChats()
-    await router.push({ path: '/chats', query: { chat: chat.chatUuid } })
-  } catch (error) {
-    if (request.signal.aborted || sessionExpired(error)) return
-    chatError.value =
-      error instanceof HttpError && error.status === HttpStatusCode.BadRequest
-        ? 'Нельзя открыть чат с самим собой.'
-        : 'Не удалось открыть чат. Попробуйте ещё раз.'
-  } finally {
-    opening.value = false
-  }
 }
 
 async function removeContact(contactUuid: string, username: string) {

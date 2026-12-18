@@ -45,7 +45,12 @@ public class ChatQueryRepository : IChatQueryRepository
             .Select(chat => new GroupChatDto(
                 chat.ChatUuid,
                 chat.CreationTime,
-                chat.ChatMembers.Select(member => member.UserUuid).ToList(),
+                chat.ChatMembers.Select(member => new ChatMemberDto(
+                    member.UserUuid,
+                    member.User.Username,
+                    member.User.MediaUrl,
+                    member.User.Status,
+                    member.UserUuid == userUuid)).ToList(),
                 chat.Name,
                 chat.Messages.OrderByDescending(message => message.SendingTime)
                     .ThenByDescending(message => message.MessageUuid)

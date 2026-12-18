@@ -1,3 +1,4 @@
+import type { UserStatus } from '../enums/user'
 import type { MessageDto } from './message-dto'
 
 export interface ChatDto {
@@ -13,10 +14,18 @@ export interface PrivateChatDto {
   recipientUsername: string
 }
 
+export interface ChatMemberDto {
+  userUuid: string
+  username: string
+  mediaUrl: string | null
+  status: UserStatus
+  isMe: boolean
+}
+
 export interface GroupChatDto {
   chatUuid: string
   name: string | null
   creationTime: string
-  userUuids: string[]
+  members: ChatMemberDto[]
   lastMessage?: MessageDto | null
 }
