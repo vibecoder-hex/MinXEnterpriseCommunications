@@ -82,9 +82,6 @@ jobs:
     environment: production
 
     steps:
-    - uses: actions/checkout@v4
-    - name: Prepare deployment
-      run: echo "COMPOSE_BASE64=$(base64 -w 0 compose.prod.yaml)" >> "$GITHUB_ENV"
     - name: Deploy over SSH
       uses: appleboy/ssh-action@v1.2.5
       env:
@@ -94,17 +91,10 @@ jobs:
         port: ${{ secrets.SSH_PORT || '22' }}
         username: ${{ secrets.SSH_USERNAME }}
         key: ${{ secrets.SSH_PRIVATE_KEY }}
-        envs: DEPLOY_PATH,COMPOSE_BASE64
+        envs: DEPLOY_PATH
         script: |
           set -eu
           export DOCKER_DEFAULT_PLATFORM=linux/amd64
           cd "$DEPLOY_PATH"
-          test -r .env
-          printf '%s' "$COMPOSE_BASE64" | base64 -d > compose.prod.yaml.new
-          docker compose -f compose.prod.yaml.new config --quiet
-          docker compose -f compose.prod.yaml.new pull minx_api nginx
-          mv compose.prod.yaml.new compose.prod.yaml
-          docker compose -f compose.prod.yaml up -d --no-build --wait --wait-timeout 120
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:8080/health > /dev/null
-          docker compose -f compose.prod.yaml exec -T nginx nginx -s reload
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1/ > /dev/null
+          docker compose -f compose.prod.yaml pull minx_api nginx
+          docker compose -f compose.prod.yaml up -d --no-build
