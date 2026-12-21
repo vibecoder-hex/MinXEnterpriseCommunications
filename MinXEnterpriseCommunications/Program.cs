@@ -97,6 +97,7 @@ builder.Services.AddScoped<IContactQueryService, ContactQueryService>();
 builder.Services.AddScoped<IContactCommandService, ContactCommandService>();
 builder.Services.AddScoped<IChatCommandService, ChatCommandService>();
 builder.Services.AddScoped<IChatQueryService, ChatQueryService>();
+builder.Services.AddScoped<IMessageQueryService, MessageQueryService>();
 builder.Services.AddScoped<IMessageCommandService, MessageCommandService>();
 
 var app = builder.Build();

@@ -5,6 +5,41 @@ using MinXEnterpriseCommunications.Domain.Models;
 
 namespace MinXEnterpriseCommunications.Application.Services;
 
+public class MessageQueryService : IMessageQueryService
+{
+    private const int PageSize = 50;
+    private readonly IMessageQueryRepository _messageQueryRepository;
+
+    public MessageQueryService(IMessageQueryRepository messageQueryRepository)
+    {
+        _messageQueryRepository = messageQueryRepository;
+    }
+
+    public async Task<Result<MessagePageDto>> GetMessages(Guid chatUuid, Guid userUuid, Guid? before,
+        CancellationToken cancellationToken = default)
+    {
+        (DateTime SendingTime, Guid MessageUuid)? cursor = null;
+        if (before is Guid messageUuid)
+        {
+            var message = await _messageQueryRepository.GetMessageByUuid(messageUuid, userUuid);
+            if (message == null || message.ChatUuid != chatUuid)
+                return Result<MessagePageDto>.Failure("Message not found in this chat.");
+
+            cursor = (message.SendingTime, message.MessageUuid);
+        }
+
+        var messages = await _messageQueryRepository.GetMessagesByChatUuid(
+            chatUuid, userUuid, PageSize + 1, cursor, cancellationToken);
+        var page = messages.Take(PageSize)
+            .Reverse()
+            .Select(message => new MessageDto(message.MessageUuid, message.Text,
+                message.SendingTime, message.SenderUuid == userUuid, message.SenderUu?.Username))
+            .ToList();
+
+        return Result<MessagePageDto>.Success(new MessagePageDto(page, messages.Count > PageSize));
+    }
+}
+
 public class MessageCommandService : IMessageCommandService
 {
     private readonly IChatCommandService _chatCommandService;

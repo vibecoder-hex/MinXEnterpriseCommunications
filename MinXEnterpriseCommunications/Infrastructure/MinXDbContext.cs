@@ -49,8 +49,6 @@ public partial class MinXDbContext : DbContext
 
             entity.ToTable("chat_member");
 
-            entity.HasIndex(e => new { e.UserUuid, e.ChatUuid }, "idx_uniq_chat_members").IsUnique();
-
             entity.Property(e => e.ChatMemberUuid)
                 .ValueGeneratedNever()
                 .HasColumnName("chat_member_uuid");
@@ -100,9 +98,10 @@ public partial class MinXDbContext : DbContext
 
             entity.ToTable("message");
 
-            entity.HasIndex(e => e.ChatUuid, "fki_fk_message_chat");
-
             entity.HasIndex(e => e.SenderUuid, "fki_fk_message_user");
+            
+            entity.HasIndex(e => new { e.ChatUuid, e.SendingTime, e.MessageUuid },
+                "idx_message_chat_sending_time");
 
             entity.Property(e => e.MessageUuid)
                 .ValueGeneratedNever()

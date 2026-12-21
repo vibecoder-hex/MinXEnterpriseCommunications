@@ -80,17 +80,4 @@ public class ChatsController : ControllerBase
             ? NoContent()
             : NotFound(new { result.Error });
     }
-
-    [HttpGet("{chatUuid:guid}/Messages")]
-    public async Task<IActionResult> GetMessages(Guid chatUuid, [FromQuery] Guid? before,
-        CancellationToken cancellationToken)
-    {
-        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userUuid))
-            return Unauthorized();
-
-        var result = await _chatQueryService.GetMessages(chatUuid, userUuid, before, cancellationToken);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { result.Error });
-    }
 }
