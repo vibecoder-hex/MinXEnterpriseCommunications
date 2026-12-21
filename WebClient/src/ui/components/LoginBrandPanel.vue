@@ -12,20 +12,20 @@ import minxLogo from '../assets/minx-logo.png'
     </div>
 
     <div aria-hidden="true" class="relative mx-auto hidden aspect-square w-full max-w-80 lg:block">
-      <div class="absolute inset-2 rounded-full border border-panel-accent/20"></div>
-      <div class="absolute inset-10 rounded-full border border-panel-accent/20"></div>
+      <div class="absolute inset-2 rounded-full border border-brand-cyan/25"></div>
+      <div class="absolute inset-10 rounded-full border border-brand-sky/40"></div>
       <div
-        class="absolute top-[26%] left-[12%] flex h-[36%] w-[68%] -rotate-10 flex-col justify-center gap-3 rounded-panel rounded-bl-sm border border-panel-accent/50 bg-panel-light px-7 shadow-xl"
+        class="absolute top-[26%] left-[12%] flex h-[36%] w-[68%] -rotate-10 flex-col justify-center gap-3 rounded-panel rounded-bl-sm border border-brand-cyan/50 bg-linear-to-br from-brand-cyan via-brand-sky to-brand-blue px-7 shadow-xl"
       >
-        <div class="h-2 w-3/4 rounded-full bg-panel-accent/70"></div>
-        <div class="h-2 w-1/2 rounded-full bg-panel-accent/40"></div>
+        <div class="h-2 w-3/4 rounded-full bg-brand-mint"></div>
+        <div class="h-2 w-1/2 rounded-full bg-brand-mint/70"></div>
       </div>
       <div
-        class="absolute right-[9%] bottom-[20%] flex h-[28%] w-[53%] rotate-8 items-center justify-center gap-2 rounded-panel rounded-br-sm bg-panel-accent shadow-xl"
+        class="absolute right-[9%] bottom-[20%] flex h-[28%] w-[53%] rotate-8 items-center justify-center gap-2 rounded-panel rounded-br-sm bg-linear-to-br from-brand-cyan via-brand-sky to-brand-blue shadow-xl"
       >
-        <div class="size-2 rounded-full bg-panel/70"></div>
-        <div class="size-2 rounded-full bg-panel/70"></div>
-        <div class="size-2 rounded-full bg-panel/70"></div>
+        <div class="size-2 rounded-full bg-brand-mint"></div>
+        <div class="size-2 rounded-full bg-brand-mint"></div>
+        <div class="size-2 rounded-full bg-brand-mint"></div>
       </div>
     </div>
 

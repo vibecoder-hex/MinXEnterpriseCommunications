@@ -18,6 +18,10 @@
   --color-panel-light: light-dark(#27624e, #244237);
   --color-panel-accent: light-dark(#bdf2d5, #b1ebcd);
   --color-on-panel: #fff;
+  --color-brand-cyan: #00cbf9;
+  --color-brand-sky: #00abfd;
+  --color-brand-blue: #0060ff;
+  --color-brand-mint: #befad9;
 
   --radius-control: 120px;
   --radius-panel: 12px;
@@ -38,5 +42,34 @@
 
   body {
     @apply bg-page font-sans text-ink antialiased;
+  }
+
+  .client-icon {
+    --color-icon-cyan: light-dark(
+      color-mix(in srgb, var(--color-brand-cyan) 62%, black),
+      var(--color-brand-cyan)
+    );
+    --color-icon-sky: light-dark(
+      color-mix(in srgb, var(--color-brand-sky) 70%, black),
+      color-mix(in srgb, var(--color-brand-sky) 82%, white)
+    );
+    --color-icon-blue: light-dark(
+      color-mix(in srgb, var(--color-brand-blue) 90%, black),
+      color-mix(in srgb, var(--color-brand-blue) 46%, white)
+    );
+  }
+
+  .bg-panel .client-icon {
+    color-scheme: dark;
+  }
+
+  .bg-panel-accent .client-icon {
+    color-scheme: light;
+  }
+
+  @media (hover: hover) {
+    .bg-panel-accent:hover .client-icon {
+      color-scheme: dark;
+    }
   }
 }
