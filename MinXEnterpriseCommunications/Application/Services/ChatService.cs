@@ -33,7 +33,7 @@ public class ChatQueryService : IChatQueryService
         return chats.OrderByDescending(chat => chat.LastMessage?.SendingTime ?? chat.CreationTime).ToList();
     }
 
-    public async Task<MessageQueryResult> GetMessages(Guid chatUuid, Guid userUuid, Guid? before,
+    public async Task<Result<MessagePageDto>> GetMessages(Guid chatUuid, Guid userUuid, Guid? before,
         CancellationToken cancellationToken = default)
     {
         (DateTime SendingTime, Guid MessageUuid)? cursor = null;
@@ -41,7 +41,7 @@ public class ChatQueryService : IChatQueryService
         {
             var message = await _messageQueryRepository.GetMessageByUuid(messageUuid, userUuid);
             if (message == null || message.ChatUuid != chatUuid)
-                return new InvalidMessageCursor("Message not found in this chat.");
+                return Result<MessagePageDto>.Failure("Message not found in this chat.");
 
             cursor = (message.SendingTime, message.MessageUuid);
         }
@@ -54,7 +54,7 @@ public class ChatQueryService : IChatQueryService
                 message.SendingTime, message.SenderUuid == userUuid, message.SenderUu?.Username))
             .ToList();
 
-        return new MessagePageDto(page, messages.Count > PageSize);
+        return Result<MessagePageDto>.Success(new MessagePageDto(page, messages.Count > PageSize));
     }
 }
 
@@ -74,14 +74,14 @@ public class ChatCommandService : IChatCommandService
         _userQueryRepository = userQueryRepository;
     }
 
-    public async Task<ChatCommandResult> CreateGroupChat(Guid creatorUuid, Guid[] userUuids, string? name = null)
+    public async Task<Result<Guid>> CreateGroupChat(Guid creatorUuid, Guid[] userUuids, string? name = null)
     {
         var members = userUuids.Prepend(creatorUuid).Distinct().ToArray();
         if (members.Length < 2 || members.Contains(Guid.Empty))
-            return new InvalidChatParticipants("A group requires the creator and at least one other user.");
+            return Result<Guid>.Failure("A group requires the creator and at least one other user.");
 
         if (!await _userQueryRepository.UsersExist(members))
-            return new InvalidChatParticipants("One or more users do not exist.");
+            return Result<Guid>.Failure("One or more users do not exist.");
 
         var chatUuid = Guid.NewGuid();
         var chat = new Chat
@@ -101,36 +101,35 @@ public class ChatCommandService : IChatCommandService
         await _chatCommandRepository.AddChat(chat);
         await _chatCommandRepository.SaveChanges();
 
-        return chatUuid;
+        return Result<Guid>.Success(chatUuid);
     }
 
-    public async Task<OpenPrivateChatResult> OpenPrivateChat(Guid senderUuid, string targetUsername)
+    public async Task<Result<PrivateChatDto>> OpenPrivateChat(Guid senderUuid, string targetUsername)
     {
         var recipient = await _userQueryRepository.GetUserByUsername(targetUsername);
         if (recipient == null)
-            return new UserNotFound(targetUsername, "Recipient not found.");
+            return Result<PrivateChatDto>.Failure("Recipient not found.", ErrorType.NotFound);
 
         var result = await GetOrCreatePrivateChat(senderUuid, recipient.UserUuid);
-        return result switch
-        {
-            Guid chatUuid => new PrivateChatDto(chatUuid, recipient.UserUuid, recipient.Username),
-            InvalidChatParticipants invalidParticipants => invalidParticipants
-        };
+        if (!result.IsSuccess)
+            return Result<PrivateChatDto>.Failure(result.Error, result.ErrorType.Value);
+
+        return Result<PrivateChatDto>.Success(new PrivateChatDto(result.Value, recipient.UserUuid, recipient.Username));
     }
 
-    public async Task<DeleteChatResult> DeleteChat(Guid chatUuid, Guid userUuid,
+    public async Task<Result<Guid>> DeleteChat(Guid chatUuid, Guid userUuid,
         CancellationToken cancellationToken = default)
     {
         if (!await _chatCommandRepository.DeleteChat(chatUuid, userUuid, cancellationToken))
-            return new ChatNotFound(chatUuid, "Chat not found.");
+            return Result<Guid>.Failure("Chat not found.", ErrorType.NotFound);
 
-        return chatUuid;
+        return Result<Guid>.Success(chatUuid);
     }
 
-    public async Task<ChatCommandResult> GetOrCreatePrivateChat(Guid senderUuid, Guid recipientUuid)
+    public async Task<Result<Guid>> GetOrCreatePrivateChat(Guid senderUuid, Guid recipientUuid)
     {
         if (senderUuid == Guid.Empty || recipientUuid == Guid.Empty || senderUuid == recipientUuid)
-            return new InvalidChatParticipants("A private chat requires two distinct users.");
+            return Result<Guid>.Failure("A private chat requires two distinct users.");
 
         // Look up the chat after acquiring the pair's lock, so the lookup can see
         // a chat committed by a concurrent request while this one was waiting.
@@ -170,6 +169,6 @@ public class ChatCommandService : IChatCommandService
             return chat.ChatUuid;
         });
 
-        return chatUuid;
+        return Result<Guid>.Success(chatUuid);
     }
 }

@@ -15,23 +15,24 @@ public class UserQueryService : IUserQueryService
         _userQueryRepository = userQueryRepository;
     }
 
-    public async Task<UserQueryResult> GetProfile(string username)
+    public async Task<Result<UserProfileDto>> GetProfile(string username)
     {
         var existingUser = await _userQueryRepository.GetUserProfileDataByUsername(username);
         if (existingUser == null)
-            return new UserNotFound(username, "Unknown user");
-        return existingUser;
+            return Result<UserProfileDto>.Failure("Unknown user", ErrorType.NotFound);
+        return Result<UserProfileDto>.Success(existingUser);
     }
 
-    public async Task<UserSearchResult> SearchUsersByUsername(string username, CancellationToken cancellationToken = default)
+    public async Task<Result<List<UserSearchItemDto>>> SearchUsersByUsername(string username,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(username))
-            return new InvalidUserSearch("Enter a username to search for.");
+            return Result<List<UserSearchItemDto>>.Failure("Enter a username to search for.");
 
         var users = await _userQueryRepository.SearchUsersByUsername(username, cancellationToken);
-        return users
+        return Result<List<UserSearchItemDto>>.Success(users
             .Select(user => new UserSearchItemDto(user.UserUuid, user.Username, user.MediaUrl))
-            .ToList();
+            .ToList());
     }
 }
 
@@ -51,11 +52,11 @@ public class UserCommandService : IUserCommandService
         _passwordHasher = passwordHasher;
     }
 
-    public async Task<UserCommandResult> AddUser(AddUserDto dto)
+    public async Task<Result<UserProfileDto>> AddUser(AddUserDto dto)
     {
         var existingUser = await _userQueryRepository.GetUserByUsername(dto.Username);
         if (existingUser != null)
-            return new IsExists(dto.Username, "User already exists");
+            return Result<UserProfileDto>.Failure($"User already exists {dto.Username}", ErrorType.Conflict);
 
         var user = new User
         {
@@ -68,13 +69,14 @@ public class UserCommandService : IUserCommandService
             RegisterDate = DateOnly.FromDateTime(DateTime.UtcNow)
         };
         if (dto.Password.Length < 8)
-            return new IncorrectPassword("Password must be at least 8 characters long");
+            return Result<UserProfileDto>.Failure("Password must be at least 8 characters long");
         
         user.PasswordHash = _passwordHasher.HashPassword(user, dto.Password);
 
         await _userCommandRepository.AddUser(user);
         await _userCommandRepository.SaveChanges();
 
-        return new UserProfileDto(user.Username, user.Email, user.Role, user.PhoneNumber, user.MediaUrl);
+        var profile = new UserProfileDto(user.Username, user.Email, user.Role, user.PhoneNumber, user.MediaUrl);
+        return Result<UserProfileDto>.Success(profile);
     }
 }

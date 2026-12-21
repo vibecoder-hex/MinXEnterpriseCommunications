@@ -19,13 +19,12 @@ public class AuthenticationController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
-        var loginResult = await _authService.Login(dto);
-        return loginResult switch
-        {
-            string token => Ok(new { Token = token }),
-            UserNotFound userNotFound => NotFound(new { Error = $"{userNotFound.Error} {userNotFound.Username}" }),
-            IncorrectPassword incorrectPassword => BadRequest(new { Error = incorrectPassword.Error }),
-            _ => BadRequest("Unknown error")
-        };
+        var result = await _authService.Login(dto);
+        if (result.IsSuccess)
+            return Ok(new { Token = result.Value });
+
+        return result.ErrorType == ErrorType.NotFound
+            ? NotFound(new { result.Error })
+            : BadRequest(new { result.Error });
     }
 }

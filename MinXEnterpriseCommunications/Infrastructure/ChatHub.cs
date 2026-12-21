@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using MinXEnterpriseCommunications.Application;
 using MinXEnterpriseCommunications.Application.Interfaces;
 
 namespace MinXEnterpriseCommunications.Infrastructure;
@@ -47,14 +46,10 @@ public class ChatHub : Hub<IChatClient>
 
         var result = await _messageCommandService.SaveGroupMessage(senderUuid, chatUuid, message,
             Context.ConnectionAborted);
-        var members = result switch
-        {
-            SavedGroupMessage saved => saved.MemberUuids,
-            InvalidMessage invalid => throw new HubException(invalid.Error),
-            InvalidChatParticipants invalid => throw new HubException(invalid.Error)
-        };
+        if (!result.IsSuccess)
+            throw new HubException(result.Error);
 
-        var recipients = members.Where(userUuid => userUuid != senderUuid)
+        var recipients = result.Value.Where(userUuid => userUuid != senderUuid)
             .Select(userUuid => userUuid.ToString()).ToList();
         await Task.WhenAll(
             Clients.Users(recipients).ReceiveGroupMessage(chatUuid, false),
@@ -68,14 +63,9 @@ public class ChatHub : Hub<IChatClient>
             throw new HubException("The authenticated user is missing identity claims.");
 
         var result = await _messageCommandService.SavePrivateMessage(senderUuid, targetUsername, message);
-        var recipientUuid = result switch
-        {
-            SavedPrivateMessage saved => saved.RecipientUuid,
-            InvalidMessage invalidMessage => throw new HubException(invalidMessage.Error),
-            UserNotFound userNotFound => throw new HubException(userNotFound.Error),
-            InvalidChatParticipants invalidParticipants => throw new HubException(invalidParticipants.Error)
-        };
+        if (!result.IsSuccess)
+            throw new HubException(result.Error);
 
-        await Clients.User(recipientUuid.ToString()).ReceiveMessage(senderUsername, message);
+        await Clients.User(result.Value.RecipientUuid.ToString()).ReceiveMessage(senderUsername, message);
     }
 }

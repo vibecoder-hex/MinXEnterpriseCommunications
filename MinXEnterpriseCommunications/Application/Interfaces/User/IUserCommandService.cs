@@ -4,5 +4,5 @@ namespace MinXEnterpriseCommunications.Application.Interfaces;
 
 public interface IUserCommandService
 {
-    Task<UserCommandResult> AddUser(AddUserDto dto);
+    Task<Result<UserProfileDto>> AddUser(AddUserDto dto);
 }

@@ -43,13 +43,6 @@ public class AuthenticationServiceTests
         RegisterDate = new DateOnly(2026, 1, 1)
     };
 
-    /// <summary>
-    /// Unwraps the union result. <c>Assert.IsType&lt;T&gt;(result)</c> does not work here,
-    /// because boxing the union boxes the wrapper, not the payload stored in <c>Value</c>.
-    /// </summary>
-    private static T AssertResultIs<T>(AuthenticationResult result) where T : class
-        => Assert.IsType<T>(result.Value);
-
     [Fact]
     public async Task Login_UserDoesNotExist_ReturnsUserNotFound()
     {
@@ -59,9 +52,9 @@ public class AuthenticationServiceTests
 
         var result = await _sut.Login(new LoginDto(Username, Password));
 
-        var notFound = AssertResultIs<UserNotFound>(result);
-        Assert.Equal(Username, notFound.Username);
-        Assert.Equal("Unknown user", notFound.Error);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.NotFound, result.ErrorType);
+        Assert.Equal($"Unknown user {Username}", result.Error);
 
         // The password must not be checked (and no token issued) when the user is unknown.
         _passwordHasher.Verify(
@@ -83,8 +76,9 @@ public class AuthenticationServiceTests
 
         var result = await _sut.Login(new LoginDto(Username, Password));
 
-        var incorrectPassword = AssertResultIs<IncorrectPassword>(result);
-        Assert.Equal("Invalid password", incorrectPassword.Error);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Validation, result.ErrorType);
+        Assert.Equal("Invalid password", result.Error);
 
         // The failed attempt must not produce a token or touch the database.
         _tokenProvider.Verify(t => t.GetToken(It.IsAny<User>()), Times.Never);
@@ -107,7 +101,8 @@ public class AuthenticationServiceTests
 
         var result = await _sut.Login(new LoginDto(Username, Password));
 
-        Assert.Equal(Token, AssertResultIs<string>(result));
+        Assert.True(result.IsSuccess);
+        Assert.Equal(Token, result.Value);
         _userRepository.Verify(r => r.GetUserByUsername(Username), Times.Once);
         _passwordHasher.Verify(h => h.VerifyHashedPassword(user, StoredHash, Password), Times.Once);
         _tokenProvider.Verify(t => t.GetToken(user), Times.Once);
@@ -146,7 +141,8 @@ public class AuthenticationServiceTests
 
         var result = await _sut.Login(new LoginDto(Username, Password));
 
-        Assert.Equal(Token, AssertResultIs<string>(result));
+        Assert.True(result.IsSuccess);
+        Assert.Equal(Token, result.Value);
         Assert.Equal(newHash, trackedUser.PasswordHash);
         _userCommandRepository.Verify(r => r.GetUserForUpdate(Username), Times.Once);
         _userCommandRepository.Verify(r => r.SaveChanges(), Times.Once);
@@ -174,7 +170,8 @@ public class AuthenticationServiceTests
 
         var result = await _sut.Login(new LoginDto(Username, Password));
 
-        Assert.Equal(Token, AssertResultIs<string>(result));
+        Assert.True(result.IsSuccess);
+        Assert.Equal(Token, result.Value);
         _userCommandRepository.Verify(r => r.SaveChanges(), Times.Never);
         _passwordHasher.Verify(h => h.HashPassword(It.IsAny<User>(), It.IsAny<string>()), Times.Never);
     }
@@ -192,7 +189,9 @@ public class AuthenticationServiceTests
 
         var result = await _sut.Login(new LoginDto(Username, Password));
 
-        AssertResultIs<IncorrectPassword>(result);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Validation, result.ErrorType);
+        Assert.Equal("Invalid password", result.Error);
         _tokenProvider.Verify(t => t.GetToken(It.IsAny<User>()), Times.Never);
     }
 
@@ -209,7 +208,9 @@ public class AuthenticationServiceTests
 
         var result = await _sut.Login(new LoginDto(Username, string.Empty));
 
-        AssertResultIs<IncorrectPassword>(result);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Validation, result.ErrorType);
+        Assert.Equal("Invalid password", result.Error);
         _tokenProvider.Verify(t => t.GetToken(It.IsAny<User>()), Times.Never);
     }
 
@@ -228,7 +229,9 @@ public class AuthenticationServiceTests
 
         var result = await _sut.Login(new LoginDto(username, Password));
 
-        Assert.Equal(username, AssertResultIs<UserNotFound>(result).Username);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.NotFound, result.ErrorType);
+        Assert.Equal($"Unknown user {username}", result.Error);
         _userRepository.Verify(r => r.GetUserByUsername(username), Times.Once);
     }
 
@@ -293,7 +296,9 @@ public class AuthenticationServiceTests
 
         var result = await sut.Login(new LoginDto(Username, Password));
 
-        AssertResultIs<IncorrectPassword>(result);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Validation, result.ErrorType);
+        Assert.Equal("Invalid password", result.Error);
         _tokenProvider.Verify(t => t.GetToken(It.IsAny<User>()), Times.Never);
     }
 
@@ -311,7 +316,8 @@ public class AuthenticationServiceTests
 
         var result = await sut.Login(new LoginDto(Username, Password));
 
-        Assert.Equal(Token, AssertResultIs<string>(result));
+        Assert.True(result.IsSuccess);
+        Assert.Equal(Token, result.Value);
     }
 
     [Fact]
@@ -343,7 +349,8 @@ public class AuthenticationServiceTests
 
         var result = await CreateSut(currentHasher).Login(new LoginDto(Username, Password));
 
-        Assert.Equal(Token, AssertResultIs<string>(result));
+        Assert.True(result.IsSuccess);
+        Assert.Equal(Token, result.Value);
         Assert.NotEqual(user.PasswordHash, trackedUser.PasswordHash);
         Assert.Equal(
             PasswordVerificationResult.Success,

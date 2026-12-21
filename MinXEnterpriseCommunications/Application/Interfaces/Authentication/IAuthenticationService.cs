@@ -4,6 +4,6 @@ namespace MinXEnterpriseCommunications.Application.Interfaces;
 
 public interface IAuthenticationService
 {
-    Task<AuthenticationResult> Login(LoginDto loginDto);
+    Task<Result<string>> Login(LoginDto loginDto);
 }
 

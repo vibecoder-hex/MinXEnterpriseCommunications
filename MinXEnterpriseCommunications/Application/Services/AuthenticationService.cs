@@ -47,15 +47,15 @@ public class AuthenticationService : IAuthenticationService
         await _userCommandRepository.SaveChanges();
     }
 
-    public async Task<AuthenticationResult> Login(LoginDto loginDto)
+    public async Task<Result<string>> Login(LoginDto loginDto)
     {
         var user = await _userRepository.GetUserByUsername(loginDto.Username);
         if (user == null)
-            return new UserNotFound(loginDto.Username,"Unknown user");
+            return Result<string>.Failure($"Unknown user {loginDto.Username}", ErrorType.NotFound);
 
         var passwordVerificationResult = VerifyPassword(user, loginDto.Password);
         if (passwordVerificationResult == PasswordVerificationResult.Failed)
-            return new IncorrectPassword("Invalid password");
+            return Result<string>.Failure("Invalid password");
 
         // The stored hash was created with outdated hashing parameters: the password is valid,
         // but it should be rehashed with the current ones.
@@ -63,6 +63,6 @@ public class AuthenticationService : IAuthenticationService
             await RehashPassword(user, loginDto.Password);
 
         string token = _tokenProvider.GetToken(user);
-        return token;
+        return Result<string>.Success(token);
     }
 }

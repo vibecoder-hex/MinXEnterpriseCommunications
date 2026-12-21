@@ -46,11 +46,9 @@ public class ChatsController : ControllerBase
             return Unauthorized();
 
         var result = await _chatCommandService.CreateGroupChat(userUuid, dto.UserUuids, dto.Name);
-        return result switch
-        {
-            Guid chatUuid => StatusCode(StatusCodes.Status201Created, new { ChatUuid = chatUuid }),
-            InvalidChatParticipants invalid => BadRequest(new { Error = invalid.Error })
-        };
+        return result.IsSuccess
+            ? StatusCode(StatusCodes.Status201Created, new { ChatUuid = result.Value })
+            : BadRequest(new { result.Error });
     }
 
     [HttpPost("Private")]
@@ -60,12 +58,12 @@ public class ChatsController : ControllerBase
             return Unauthorized();
 
         var result = await _chatCommandService.OpenPrivateChat(userUuid, dto.Username);
-        return result switch
-        {
-            PrivateChatDto chat => Ok(chat),
-            UserNotFound notFound => NotFound(new { Error = notFound.Error }),
-            InvalidChatParticipants invalid => BadRequest(new { Error = invalid.Error })
-        };
+        if (result.IsSuccess)
+            return Ok(result.Value);
+
+        return result.ErrorType == ErrorType.NotFound
+            ? NotFound(new { result.Error })
+            : BadRequest(new { result.Error });
     }
 
     [HttpDelete("{chatUuid:guid}")]
@@ -78,11 +76,9 @@ public class ChatsController : ControllerBase
             return Unauthorized();
 
         var result = await _chatCommandService.DeleteChat(chatUuid, userUuid, cancellationToken);
-        return result switch
-        {
-            Guid => NoContent(),
-            ChatNotFound notFound => NotFound(new { Error = notFound.Error })
-        };
+        return result.IsSuccess
+            ? NoContent()
+            : NotFound(new { result.Error });
     }
 
     [HttpGet("{chatUuid:guid}/Messages")]
@@ -93,10 +89,8 @@ public class ChatsController : ControllerBase
             return Unauthorized();
 
         var result = await _chatQueryService.GetMessages(chatUuid, userUuid, before, cancellationToken);
-        return result switch
-        {
-            MessagePageDto page => Ok(page),
-            InvalidMessageCursor invalid => BadRequest(new { Error = invalid.Error })
-        };
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { result.Error });
     }
 }

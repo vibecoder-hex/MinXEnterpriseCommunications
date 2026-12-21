@@ -37,12 +37,14 @@ public class ContactsController : ControllerBase
             return Unauthorized();
 
         var result = await _contactCommandService.AddContact(ownerUuid, dto.UserUuid, cancellationToken);
-        return result switch
+        if (result.IsSuccess)
+            return StatusCode(StatusCodes.Status201Created, new { ContactUuid = result.Value });
+
+        return result.ErrorType switch
         {
-            Guid contactUuid => StatusCode(StatusCodes.Status201Created, new { ContactUuid = contactUuid }),
-            InvalidContact invalid => BadRequest(new { Error = invalid.Error }),
-            ContactUserNotFound notFound => NotFound(new { Error = notFound.Error }),
-            ContactAlreadyExists existing => Conflict(new { Error = existing.Error })
+            ErrorType.NotFound => NotFound(new { result.Error }),
+            ErrorType.Conflict => Conflict(new { result.Error }),
+            _ => BadRequest(new { result.Error })
         };
     }
 
@@ -56,10 +58,8 @@ public class ContactsController : ControllerBase
             return Unauthorized();
 
         var result = await _contactCommandService.DeleteContact(contactUuid, ownerUuid, cancellationToken);
-        return result switch
-        {
-            Guid => NoContent(),
-            ContactNotFound notFound => NotFound(new { Error = notFound.Error })
-        };
+        return result.IsSuccess
+            ? NoContent()
+            : NotFound(new { result.Error });
     }
 }

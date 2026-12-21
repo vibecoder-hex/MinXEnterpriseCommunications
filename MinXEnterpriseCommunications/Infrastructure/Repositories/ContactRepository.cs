@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using MinXEnterpriseCommunications.Application;
 using MinXEnterpriseCommunications.Application.Interfaces;
 using MinXEnterpriseCommunications.Application.Models;
 using MinXEnterpriseCommunications.Domain.Models;
@@ -60,26 +59,25 @@ public class ContactCommandRepository : IContactCommandRepository
         _dbContext = dbContext;
     }
 
-    public async Task<ContactCommandResult> AddContact(Contact contact, CancellationToken cancellationToken = default)
+    public async Task<ContactInsertStatus> AddContact(Contact contact, CancellationToken cancellationToken = default)
     {
         var entry = await _dbContext.Contacts.AddAsync(contact, cancellationToken);
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
-            return contact.ContactUuid;
+            return ContactInsertStatus.Added;
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
             { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "idx_unq_contact_owner_user" })
         {
             entry.State = EntityState.Detached;
-            return new ContactAlreadyExists(contact.UserUuid, "Contact already exists.");
+            return ContactInsertStatus.AlreadyExists;
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: "fk_contact_user" or "fk_contact_owner" } error)
+            { SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: "fk_contact_user" or "fk_contact_owner" })
         {
             entry.State = EntityState.Detached;
-            var userUuid = error.ConstraintName == "fk_contact_owner" ? contact.OwnerUuid.GetValueOrDefault() : contact.UserUuid;
-            return new ContactUserNotFound(userUuid, "Unknown user");
+            return ContactInsertStatus.UserNotFound;
         }
     }
 

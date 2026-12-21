@@ -13,13 +13,13 @@ public class ContactQueryService : IContactQueryService
         _contactQueryRepository = contactQueryRepository;
     }
 
-    public async Task<ContactUserQueryResult> GetContactUserByUuid(Guid userUuid,
+    public async Task<Result<ContactUserDto>> GetContactUserByUuid(Guid userUuid,
         CancellationToken cancellationToken = default)
     {
         var contactUser = await _contactQueryRepository.GetContactUserByUuid(userUuid, cancellationToken);
         if (contactUser is null)
-            return new ContactUserNotFound(userUuid, "Unknown user");
-        return contactUser;
+            return Result<ContactUserDto>.Failure("Unknown user", ErrorType.NotFound);
+        return Result<ContactUserDto>.Success(contactUser);
     }
 
     public async Task<List<ContactDto>> GetContacts(Guid ownerUuid, CancellationToken cancellationToken = default)
@@ -37,11 +37,11 @@ public class ContactCommandService : IContactCommandService
         _contactCommandRepository = contactCommandRepository;
     }
 
-    public async Task<ContactCommandResult> AddContact(Guid ownerUuid, Guid userUuid,
+    public async Task<Result<Guid>> AddContact(Guid ownerUuid, Guid userUuid,
         CancellationToken cancellationToken = default)
     {
         if (ownerUuid == Guid.Empty || userUuid == Guid.Empty || ownerUuid == userUuid)
-            return new InvalidContact("A contact requires two distinct users.");
+            return Result<Guid>.Failure("A contact requires two distinct users.");
 
         var contact = new Contact
         {
@@ -50,15 +50,22 @@ public class ContactCommandService : IContactCommandService
             UserUuid = userUuid
         };
 
-        return await _contactCommandRepository.AddContact(contact, cancellationToken);
+        var status = await _contactCommandRepository.AddContact(contact, cancellationToken);
+        return status switch
+        {
+            ContactInsertStatus.Added => Result<Guid>.Success(contact.ContactUuid),
+            ContactInsertStatus.AlreadyExists => Result<Guid>.Failure("Contact already exists.", ErrorType.Conflict),
+            ContactInsertStatus.UserNotFound => Result<Guid>.Failure("Unknown user", ErrorType.NotFound),
+            _ => throw new InvalidOperationException($"Unknown contact insert status: {status}")
+        };
     }
 
-    public async Task<DeleteContactResult> DeleteContact(Guid contactUuid, Guid ownerUuid,
+    public async Task<Result<Guid>> DeleteContact(Guid contactUuid, Guid ownerUuid,
         CancellationToken cancellationToken = default)
     {
         if (!await _contactCommandRepository.DeleteContact(contactUuid, ownerUuid, cancellationToken))
-            return new ContactNotFound(contactUuid, "Contact not found.");
+            return Result<Guid>.Failure("Contact not found.", ErrorType.NotFound);
 
-        return contactUuid;
+        return Result<Guid>.Success(contactUuid);
     }
 }

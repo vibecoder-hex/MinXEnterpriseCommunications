@@ -28,13 +28,10 @@ public class UserController : ControllerBase
         string? username = HttpContext.User.FindFirst(ClaimTypes.Name)?.Value;
         if (!string.IsNullOrEmpty(username))
         {
-            var profileResult = await _userQueryService.GetProfile(username);
-            return profileResult switch
-            {
-                UserProfileDto profile => Ok(profile),
-                UserNotFound notFound => NotFound(new { Error = notFound }),
-                _ => BadRequest("Unknown error")
-            };
+            var result = await _userQueryService.GetProfile(username);
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : NotFound(new { Error = new { Username = username, result.Error } });
         }
         return Unauthorized("User does not found in http context");
     }
@@ -43,25 +40,21 @@ public class UserController : ControllerBase
     [HttpGet("/api/SearchUsers")]
     public async Task<IActionResult> SearchUsers([FromQuery] string username, CancellationToken cancellationToken)
     {
-        var searchResult = await _userQueryService.SearchUsersByUsername(username, cancellationToken);
-        return searchResult switch
-        {
-            List<UserSearchItemDto> users => Ok(users),
-            InvalidUserSearch invalidSearch => BadRequest(new { Error = invalidSearch.Error }),
-            _ => BadRequest("Unknown error")
-        };
+        var result = await _userQueryService.SearchUsersByUsername(username, cancellationToken);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { result.Error });
     }
 
     [HttpPost]
     public async Task<IActionResult> AddUser([FromBody] AddUserDto dto)
     {
-        var addResult = await _userCommandService.AddUser(dto);
-        return addResult switch
-        {
-            UserProfileDto profile => StatusCode(StatusCodes.Status201Created, profile),
-            IsExists isExists => Conflict(new { Error = $"{isExists.Error} {isExists.Username}" }),
-            IncorrectPassword incorrectPassword => BadRequest(new { Error = incorrectPassword }),
-            _ => BadRequest("Unknown error")
-        };
+        var result = await _userCommandService.AddUser(dto);
+        if (result.IsSuccess)
+            return StatusCode(StatusCodes.Status201Created, result.Value);
+
+        return result.ErrorType == ErrorType.Conflict
+            ? Conflict(new { result.Error })
+            : BadRequest(new { Error = new { result.Error } });
     }
 }

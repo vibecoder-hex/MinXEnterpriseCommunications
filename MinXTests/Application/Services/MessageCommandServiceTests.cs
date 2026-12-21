@@ -27,7 +27,7 @@ public class MessageCommandServiceTests
         var chatUuid = Guid.NewGuid();
         var chat = new PrivateChatDto(chatUuid, _recipient.UserUuid, _recipient.Username);
         _chats.Setup(s => s.OpenPrivateChat(_senderUuid, _recipient.Username))
-            .ReturnsAsync((OpenPrivateChatResult)chat);
+            .ReturnsAsync(Result<PrivateChatDto>.Success(chat));
 
         Message? addedMessage = null;
         var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -42,7 +42,8 @@ public class MessageCommandServiceTests
         pending.SetResult();
         var result = await saving;
 
-        var saved = Assert.IsType<SavedPrivateMessage>(result.Value);
+        Assert.True(result.IsSuccess);
+        var saved = result.Value;
         Assert.NotNull(addedMessage);
         Assert.NotEqual(Guid.Empty, addedMessage.MessageUuid);
         Assert.Equal(addedMessage.MessageUuid, saved.MessageUuid);
@@ -62,7 +63,9 @@ public class MessageCommandServiceTests
     {
         var result = await _sut.SavePrivateMessage(_senderUuid, username, text);
 
-        Assert.IsType<InvalidMessage>(result.Value);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Validation, result.ErrorType);
+        Assert.Equal("A recipient and message are required.", result.Error);
         _messages.VerifyNoOtherCalls();
     }
 
@@ -70,24 +73,28 @@ public class MessageCommandServiceTests
     public async Task SavePrivateMessage_UnknownRecipient_ReturnsUserNotFound()
     {
         _chats.Setup(s => s.OpenPrivateChat(_senderUuid, _recipient.Username))
-            .ReturnsAsync((OpenPrivateChatResult)new UserNotFound(_recipient.Username, "Recipient not found."));
+            .ReturnsAsync(Result<PrivateChatDto>.Failure("Recipient not found.", ErrorType.NotFound));
 
         var result = await _sut.SavePrivateMessage(_senderUuid, _recipient.Username, "hello");
 
-        Assert.IsType<UserNotFound>(result.Value);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.NotFound, result.ErrorType);
+        Assert.Equal("Recipient not found.", result.Error);
         _messages.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task SavePrivateMessage_InvalidParticipants_DoesNotSaveMessage()
     {
-        var error = new InvalidChatParticipants("Invalid participants.");
+        const string error = "Invalid participants.";
         _chats.Setup(s => s.OpenPrivateChat(_senderUuid, _recipient.Username))
-            .ReturnsAsync((OpenPrivateChatResult)error);
+            .ReturnsAsync(Result<PrivateChatDto>.Failure(error));
 
         var result = await _sut.SavePrivateMessage(_senderUuid, _recipient.Username, "hello");
 
-        Assert.Equal(error, Assert.IsType<InvalidChatParticipants>(result.Value));
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Validation, result.ErrorType);
+        Assert.Equal(error, result.Error);
         _messages.VerifyNoOtherCalls();
     }
 }
