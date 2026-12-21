@@ -4,14 +4,13 @@ import { useRouter } from 'vue-router'
 
 import type { UserSearchItemDto } from '@/domain/models/user-search-item-dto'
 import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
-import { createGroupChat } from '@/infrastructure/http/requests/chat-requests'
-import { endSession, getToken } from '@/infrastructure/session'
+import { endSession } from '@/infrastructure/session'
 import PrimaryButton from '@/ui/components/buttons/PrimaryButton.vue'
 import UserSearchField from '@/ui/components/fields/UserSearchField.vue'
 import { useChatSession } from './chat-session'
 import { useUserSearch } from './user-search'
 
-const { loadChats } = useChatSession()
+const { createGroupChat } = useChatSession()
 const router = useRouter()
 const { query, users, isLoading: searching, error: searchError } = useUserSearch()
 const groupName = ref('')
@@ -45,10 +44,9 @@ async function createGroup() {
   groupError.value = ''
 
   try {
-    const group = await createGroupChat(
+    await createGroupChat(
       groupName.value.trim(),
       members.value.map((member) => member.userUuid),
-      getToken(),
       request.signal,
     )
     if (request.signal.aborted) return
@@ -56,8 +54,6 @@ async function createGroup() {
     groupName.value = ''
     members.value = []
     query.value = ''
-    void loadChats()
-    await router.push({ path: '/chats', query: { chat: group.chatUuid } })
   } catch (error) {
     if (request.signal.aborted) return
     if (error instanceof HttpError && error.status === HttpStatusCode.Unauthorized) {

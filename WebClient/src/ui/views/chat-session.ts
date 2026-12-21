@@ -15,10 +15,11 @@ import type { ChatDto, GroupChatDto } from '@/domain/models/chat-dto'
 import type { MessageDto } from '@/domain/models/message-dto'
 import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
 import {
+  createGroupChat as requestGroupChat,
   deleteChat,
-  getChats,
+  getChats as getPrivateChats,
   getGroupChats,
-  openPrivateChat,
+  openPrivateChat as requestPrivateChat,
 } from '@/infrastructure/http/requests/chat-requests'
 import { getMessages } from '@/infrastructure/http/requests/message-requests'
 import { endSession, getToken } from '@/infrastructure/session'
@@ -47,17 +48,13 @@ function toMessage(message: MessageDto, username: string): ChatMessage {
   }
 }
 
-function createChat(dto: ChatDto | GroupChatDto) {
-  const title = 'name' in dto ? dto.name || 'Групповой чат' : dto.recipientUsername
-  const recipientUsername = 'recipientUsername' in dto ? dto.recipientUsername : ''
+function createChatState(id: string, title: string, creationTime: string) {
   return {
-    id: dto.chatUuid,
+    id,
     title,
     initials: title.charAt(0).toUpperCase(),
-    recipientUsername,
-    members: 'members' in dto ? dto.members : undefined,
-    createdAt: new Date(dto.creationTime),
-    lastMessage: dto.lastMessage ? toMessage(dto.lastMessage, recipientUsername) : undefined,
+    createdAt: new Date(creationTime),
+    lastMessage: undefined as ChatMessage | undefined,
     messages: [] as ChatMessage[],
     unreadCount: 0,
     draft: '',
@@ -73,7 +70,25 @@ function createChat(dto: ChatDto | GroupChatDto) {
   }
 }
 
-type Chat = ReturnType<typeof createChat>
+function createPrivateChat(dto: ChatDto) {
+  return {
+    ...createChatState(dto.chatUuid, dto.recipientUsername, dto.creationTime),
+    type: 'private' as const,
+    recipientUsername: dto.recipientUsername,
+    members: undefined,
+  }
+}
+
+function createGroupChat(dto: GroupChatDto) {
+  return {
+    ...createChatState(dto.chatUuid, dto.name || 'Групповой чат', dto.creationTime),
+    type: 'group' as const,
+    recipientUsername: '',
+    members: dto.members,
+  }
+}
+
+type Chat = ReturnType<typeof createPrivateChat> | ReturnType<typeof createGroupChat>
 
 function createChatSession() {
   const router = useRouter()
@@ -89,7 +104,7 @@ function createChatSession() {
   const connectionError = ref('')
   const request = new AbortController()
   const chatClient = createChatClient(receiveMessage, receiveGroupMessage, reconnect)
-  const pendingUnread = new Map<string, number>()
+  const pendingPrivateUnread = new Map<string, number>()
   const pendingGroupUnread = new Map<string, number>()
   let retry: number | undefined
   let retryDelay = 3000
@@ -146,41 +161,42 @@ function createChatSession() {
     return true
   }
 
+  function readPrivateChat(dto: ChatDto, existing: Chat | undefined) {
+    const chat = existing?.type === 'private' ? existing : createPrivateChat(dto)
+    chat.lastMessage = dto.lastMessage
+      ? toMessage(dto.lastMessage, dto.recipientUsername)
+      : undefined
+    chat.unreadCount += pendingPrivateUnread.get(dto.recipientUsername) ?? 0
+    pendingPrivateUnread.delete(dto.recipientUsername)
+    return chat
+  }
+
+  function readGroupChat(dto: GroupChatDto, existing: Chat | undefined) {
+    const chat = existing?.type === 'group' ? existing : createGroupChat(dto)
+    chat.members = dto.members
+    chat.lastMessage = dto.lastMessage ? toMessage(dto.lastMessage, '') : undefined
+    chat.unreadCount += pendingGroupUnread.get(dto.chatUuid) ?? 0
+    pendingGroupUnread.delete(dto.chatUuid)
+    return chat
+  }
+
   async function loadChats() {
     const version = ++listVersion
     listError.value = ''
     isLoading.value = true
     try {
-      const [data, groups] = await Promise.all([
-        getChats(getToken(), request.signal),
+      const [privateChats, groupChats] = await Promise.all([
+        getPrivateChats(getToken(), request.signal),
         getGroupChats(getToken(), request.signal),
       ])
       if (request.signal.aborted || version !== listVersion) return
 
       const existing = new Map(chats.value.map((chat) => [chat.id, chat]))
       const active = selectedChat.value
-      chats.value = data.map((dto) => {
-        const chat = existing.get(dto.chatUuid)
-        if (!chat) {
-          const created = createChat(dto)
-          created.unreadCount = pendingUnread.get(dto.recipientUsername) ?? 0
-          pendingUnread.delete(dto.recipientUsername)
-          return created
-        }
-
-        chat.lastMessage = dto.lastMessage
-          ? toMessage(dto.lastMessage, dto.recipientUsername)
-          : undefined
-        return chat
-      })
-      for (const group of groups) {
-        const chat = existing.get(group.chatUuid) ?? createChat(group)
-        chat.members = group.members
-        chat.lastMessage = group.lastMessage ? toMessage(group.lastMessage, '') : undefined
-        chat.unreadCount += pendingGroupUnread.get(group.chatUuid) ?? 0
-        pendingGroupUnread.delete(group.chatUuid)
-        chats.value.push(chat)
-      }
+      chats.value = [
+        ...privateChats.map((dto) => readPrivateChat(dto, existing.get(dto.chatUuid))),
+        ...groupChats.map((dto) => readGroupChat(dto, existing.get(dto.chatUuid))),
+      ]
       if (active && active === selectedChat.value) void loadHistory(active)
     } catch (error) {
       if (request.signal.aborted || version !== listVersion || sessionExpired(error)) return
@@ -233,9 +249,11 @@ function createChatSession() {
   }
 
   function receiveMessage(senderUsername: string) {
-    const chat = chats.value.find((item) => item.recipientUsername === senderUsername)
+    const chat = chats.value.find(
+      (item) => item.type === 'private' && item.recipientUsername === senderUsername,
+    )
     if (!chat) {
-      pendingUnread.set(senderUsername, (pendingUnread.get(senderUsername) ?? 0) + 1)
+      pendingPrivateUnread.set(senderUsername, (pendingPrivateUnread.get(senderUsername) ?? 0) + 1)
       void loadChats()
       return
     }
@@ -244,7 +262,7 @@ function createChatSession() {
   }
 
   function receiveGroupMessage(chatUuid: string, isMine: boolean) {
-    const chat = chats.value.find((item) => item.id === chatUuid)
+    const chat = chats.value.find((item) => item.type === 'group' && item.id === chatUuid)
     if (!chat) {
       if (!isMine) pendingGroupUnread.set(chatUuid, (pendingGroupUnread.get(chatUuid) ?? 0) + 1)
       void loadChats()
@@ -255,17 +273,21 @@ function createChatSession() {
     void loadHistory(chat)
   }
 
-  async function openChat(username: string) {
+  async function showChat(chatUuid: string) {
+    void loadChats()
+    await router.push({ path: '/chats', query: { chat: chatUuid } })
+  }
+
+  async function openPrivateChat(username: string) {
     if (opening.value) return
     openRequest = new AbortController()
     const { signal } = openRequest
     opening.value = true
     chatError.value = ''
     try {
-      const chat = await openPrivateChat(username, getToken(), signal)
+      const chat = await requestPrivateChat(username, getToken(), signal)
       if (signal.aborted) return
-      void loadChats()
-      await router.push({ path: '/chats', query: { chat: chat.chatUuid } })
+      await showChat(chat.chatUuid)
     } catch (error) {
       if (signal.aborted || sessionExpired(error)) return
       chatError.value =
@@ -277,6 +299,12 @@ function createChatSession() {
     }
   }
 
+  async function createGroup(name: string, userUuids: string[], signal: AbortSignal) {
+    const group = await requestGroupChat(name, userUuids, getToken(), signal)
+    if (signal.aborted) return
+    await showChat(group.chatUuid)
+  }
+
   async function sendMessage(text: string) {
     const chat = selectedChat.value
     if (!chat || chat.isSubmitting || chat.isDeleting) return
@@ -286,7 +314,7 @@ function createChatSession() {
     chat.isSubmitting = true
 
     try {
-      if (chat.recipientUsername) {
+      if (chat.type === 'private') {
         await chatClient.sendMessageToUser(chat.recipientUsername, text)
         void loadHistory(chat)
       } else {
@@ -304,9 +332,10 @@ function createChatSession() {
 
   async function removeChat(chat: Chat) {
     if (chat.isDeleting || chat.isSubmitting) return
-    const question = chat.recipientUsername
-      ? `Удалить чат с «${chat.title}» и всю переписку у обоих участников?`
-      : `Выйти из группы «${chat.title}»? Переписка сохранится у остальных участников.`
+    const question =
+      chat.type === 'private'
+        ? `Удалить чат с «${chat.title}» и всю переписку у обоих участников?`
+        : `Выйти из группы «${chat.title}»? Переписка сохранится у остальных участников.`
     if (!window.confirm(question)) return
 
     chat.isDeleting = true
@@ -316,9 +345,10 @@ function createChatSession() {
     } catch (error) {
       if (request.signal.aborted || sessionExpired(error)) return
       if (!(error instanceof HttpError) || error.status !== HttpStatusCode.NotFound) {
-        chat.deleteError = chat.recipientUsername
-          ? 'Не удалось удалить чат. Попробуйте ещё раз.'
-          : 'Не удалось выйти из группы. Попробуйте ещё раз.'
+        chat.deleteError =
+          chat.type === 'private'
+            ? 'Не удалось удалить чат. Попробуйте ещё раз.'
+            : 'Не удалось выйти из группы. Попробуйте ещё раз.'
         return
       }
     } finally {
@@ -334,7 +364,8 @@ function createChatSession() {
   return {
     chats,
     selectedChat,
-    openChat,
+    openChat: openPrivateChat,
+    createGroupChat: createGroup,
     opening,
     chatError,
     sendMessage,
