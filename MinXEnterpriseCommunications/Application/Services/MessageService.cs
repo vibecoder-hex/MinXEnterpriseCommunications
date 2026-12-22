@@ -56,38 +56,38 @@ public class MessageCommandService : IMessageCommandService
         _messageCommandRepository = messageCommandRepository;
     }
 
-    public async Task<Result<List<Guid>>> SaveGroupMessage(Guid senderUuid, Guid chatUuid, string text,
+    public async Task<Result<SavedMessageDto>> SaveGroupMessage(Guid senderUuid, Guid chatUuid, string text,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(text))
-            return Result<List<Guid>>.Failure("A message is required.");
+            return Result<SavedMessageDto>.Failure("A message is required.");
 
         var members = await _chatQueryRepository.GetGroupMemberUuids(chatUuid, senderUuid, cancellationToken);
         if (members.Count == 0)
-            return Result<List<Guid>>.Failure("You are not a member of this group.");
+            return Result<SavedMessageDto>.Failure("You are not a member of this group.");
 
-        await SaveMessage(senderUuid, chatUuid, text);
+        var message = await SaveMessage(senderUuid, chatUuid, text);
 
-        return Result<List<Guid>>.Success(members);
+        return Result<SavedMessageDto>.Success(new SavedMessageDto(chatUuid, message, members));
     }
 
-    public async Task<Result<(Guid MessageUuid, Guid RecipientUuid)>> SavePrivateMessage(Guid senderUuid,
+    public async Task<Result<SavedMessageDto>> SavePrivateMessage(Guid senderUuid,
         string targetUsername, string text)
     {
         if (string.IsNullOrWhiteSpace(targetUsername) || string.IsNullOrWhiteSpace(text))
-            return Result<(Guid, Guid)>.Failure("A recipient and message are required.");
+            return Result<SavedMessageDto>.Failure("A recipient and message are required.");
 
         var chatResult = await _chatCommandService.OpenPrivateChat(senderUuid, targetUsername);
         if (!chatResult.IsSuccess)
-            return Result<(Guid, Guid)>.Failure(chatResult.Error, chatResult.ErrorType.Value);
+            return Result<SavedMessageDto>.Failure(chatResult.Error, chatResult.ErrorType.Value);
 
         var chat = chatResult.Value;
-        var messageUuid = await SaveMessage(senderUuid, chat.ChatUuid, text);
+        var message = await SaveMessage(senderUuid, chat.ChatUuid, text);
 
-        return Result<(Guid, Guid)>.Success((messageUuid, chat.RecipientUuid));
+        return Result<SavedMessageDto>.Success(new SavedMessageDto(chat.ChatUuid, message, [chat.RecipientUuid]));
     }
 
-    private async Task<Guid> SaveMessage(Guid senderUuid, Guid chatUuid, string text)
+    private async Task<MessageDto> SaveMessage(Guid senderUuid, Guid chatUuid, string text)
     {
         var message = new Message
         {
@@ -102,6 +102,6 @@ public class MessageCommandService : IMessageCommandService
         await _messageCommandRepository.AddMessage(message);
         await _messageCommandRepository.SaveChanges();
 
-        return message.MessageUuid;
+        return new MessageDto(message.MessageUuid, message.Text, message.SendingTime, true);
     }
 }

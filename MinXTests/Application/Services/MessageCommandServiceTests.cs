@@ -13,12 +13,36 @@ public class MessageCommandServiceTests
     private readonly Guid _senderUuid = Guid.NewGuid();
     private readonly User _recipient = new() { UserUuid = Guid.NewGuid(), Username = "recipient" };
     private readonly Mock<IChatCommandService> _chats = new(MockBehavior.Strict);
+    private readonly Mock<IChatQueryRepository> _chatQueries = new(MockBehavior.Strict);
     private readonly Mock<IMessageCommandRepository> _messages = new(MockBehavior.Strict);
     private readonly MessageCommandService _sut;
 
     public MessageCommandServiceTests()
     {
-        _sut = new MessageCommandService(_chats.Object, _messages.Object, Mock.Of<IChatQueryRepository>());
+        _sut = new MessageCommandService(_chats.Object, _messages.Object, _chatQueries.Object);
+    }
+
+    [Fact]
+    public async Task SaveGroupMessage_ValidMessage_ReturnsSavedMessageAndMembers()
+    {
+        var chatUuid = Guid.NewGuid();
+        List<Guid> members = [_senderUuid, _recipient.UserUuid];
+        _chatQueries.Setup(r => r.GetGroupMemberUuids(chatUuid, _senderUuid, default)).ReturnsAsync(members);
+        Message? addedMessage = null;
+        _messages.Setup(r => r.AddMessage(It.IsAny<Message>()))
+            .Callback<Message>(message => addedMessage = message)
+            .Returns(Task.CompletedTask);
+        _messages.Setup(r => r.SaveChanges()).Returns(Task.CompletedTask);
+
+        var result = await _sut.SaveGroupMessage(_senderUuid, chatUuid, "hello");
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(addedMessage);
+        Assert.Equal(chatUuid, result.Value.ChatUuid);
+        Assert.Equal(members, result.Value.RecipientUuids);
+        Assert.Equal(new MessageDto(addedMessage.MessageUuid, "hello", addedMessage.SendingTime, true),
+            result.Value.Message);
+        _messages.Verify(r => r.SaveChanges(), Times.Once);
     }
 
     [Fact]
@@ -46,8 +70,9 @@ public class MessageCommandServiceTests
         var saved = result.Value;
         Assert.NotNull(addedMessage);
         Assert.NotEqual(Guid.Empty, addedMessage.MessageUuid);
-        Assert.Equal(addedMessage.MessageUuid, saved.MessageUuid);
-        Assert.Equal(_recipient.UserUuid, saved.RecipientUuid);
+        Assert.Equal(chatUuid, saved.ChatUuid);
+        Assert.Equal(new MessageDto(addedMessage.MessageUuid, "hello", addedMessage.SendingTime, true), saved.Message);
+        Assert.Equal(_recipient.UserUuid, Assert.Single(saved.RecipientUuids));
         Assert.Equal(_senderUuid, addedMessage.SenderUuid);
         Assert.Equal(chatUuid, addedMessage.ChatUuid);
         Assert.Equal("hello", addedMessage.Text);

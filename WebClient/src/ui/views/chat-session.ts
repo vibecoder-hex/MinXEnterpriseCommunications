@@ -43,9 +43,19 @@ function toMessage(message: MessageDto, username: string): ChatMessage {
   return {
     messageUuid: message.messageUuid,
     text: message.text,
+    // Date отбрасывает доли миллисекунды, по которым PostgreSQL сортирует сообщения.
+    microseconds: Number(message.sendingTime.match(/\.(\d+)/)?.[1]?.padEnd(6, '0').slice(3, 6) ?? 0),
     sentAt: new Date(message.sendingTime),
     senderName: message.isMine ? undefined : (message.senderUsername ?? username),
   }
+}
+
+function compareMessages(left: ChatMessage, right: ChatMessage) {
+  return (
+    left.sentAt.getTime() - right.sentAt.getTime() ||
+    left.microseconds - right.microseconds ||
+    left.messageUuid.localeCompare(right.messageUuid)
+  )
 }
 
 function createChatState(id: string, title: string, creationTime: string) {
@@ -67,6 +77,7 @@ function createChatState(id: string, title: string, creationTime: string) {
     isLoading: false,
     hasMore: false,
     refreshPending: false,
+    historyAnchor: undefined as string | undefined,
   }
 }
 
@@ -103,9 +114,8 @@ function createChatSession() {
   let openRequest: AbortController | undefined
   const connectionError = ref('')
   const request = new AbortController()
-  const chatClient = createChatClient(receiveMessage, receiveGroupMessage, reconnect)
-  const pendingPrivateUnread = new Map<string, number>()
-  const pendingGroupUnread = new Map<string, number>()
+  const chatClient = createChatClient(receiveMessage, reconnect)
+  const pendingMessages = new Map<string, MessageDto[]>()
   let retry: number | undefined
   let retryDelay = 3000
   let listVersion = 0
@@ -143,7 +153,10 @@ function createChatSession() {
       reconnect()
     }
     // После переподключения получаем и сообщения, пропущенные во время разрыва.
-    if (!request.signal.aborted) void loadChats()
+    if (!request.signal.aborted) {
+      void loadChats()
+      if (selectedChat.value) void loadHistory(selectedChat.value)
+    }
   }
 
   function reconnect() {
@@ -161,22 +174,22 @@ function createChatSession() {
     return true
   }
 
+  function updatePreview(chat: Chat, message: ChatMessage) {
+    if (!chat.lastMessage || compareMessages(message, chat.lastMessage) > 0) {
+      chat.lastMessage = message
+    }
+  }
+
   function readPrivateChat(dto: ChatDto, existing: Chat | undefined) {
     const chat = existing?.type === 'private' ? existing : createPrivateChat(dto)
-    chat.lastMessage = dto.lastMessage
-      ? toMessage(dto.lastMessage, dto.recipientUsername)
-      : undefined
-    chat.unreadCount += pendingPrivateUnread.get(dto.recipientUsername) ?? 0
-    pendingPrivateUnread.delete(dto.recipientUsername)
+    if (dto.lastMessage) updatePreview(chat, toMessage(dto.lastMessage, dto.recipientUsername))
     return chat
   }
 
   function readGroupChat(dto: GroupChatDto, existing: Chat | undefined) {
     const chat = existing?.type === 'group' ? existing : createGroupChat(dto)
     chat.members = dto.members
-    chat.lastMessage = dto.lastMessage ? toMessage(dto.lastMessage, '') : undefined
-    chat.unreadCount += pendingGroupUnread.get(dto.chatUuid) ?? 0
-    pendingGroupUnread.delete(dto.chatUuid)
+    if (dto.lastMessage) updatePreview(chat, toMessage(dto.lastMessage, ''))
     return chat
   }
 
@@ -192,12 +205,16 @@ function createChatSession() {
       if (request.signal.aborted || version !== listVersion) return
 
       const existing = new Map(chats.value.map((chat) => [chat.id, chat]))
-      const active = selectedChat.value
       chats.value = [
         ...privateChats.map((dto) => readPrivateChat(dto, existing.get(dto.chatUuid))),
         ...groupChats.map((dto) => readGroupChat(dto, existing.get(dto.chatUuid))),
       ]
-      if (active && active === selectedChat.value) void loadHistory(active)
+      for (const chat of chats.value) {
+        const pending = pendingMessages.get(chat.id)
+        if (!pending) continue
+        pendingMessages.delete(chat.id)
+        for (const message of pending) addMessage(chat, message)
+      }
     } catch (error) {
       if (request.signal.aborted || version !== listVersion || sessionExpired(error)) return
       listError.value = 'Не удалось загрузить список чатов.'
@@ -214,26 +231,29 @@ function createChatSession() {
 
     chat.isLoading = true
     chat.historyError = ''
-    const before = older ? chat.messages[0]?.messageUuid : undefined
+    // После разрыва связи между последней страницей и загруженной историей может быть пропуск.
+    const anchor = older ? undefined : (chat.historyAnchor ?? chat.messages[0]?.messageUuid)
+    let before = older ? chat.messages[0]?.messageUuid : undefined
     try {
-      const page = await getMessages(chat.id, before, getToken(), request.signal)
-      if (request.signal.aborted) return
-      const messages = page.messages.map((message) => toMessage(message, chat.recipientUsername))
-      if (older) {
-        chat.messages.unshift(...messages)
-        chat.hasMore = page.hasMore
-      } else {
-        // При пересечении страниц сохраняем уже загруженную часть истории.
-        const first = chat.messages.findIndex(
-          (message) => message.messageUuid === messages[0]?.messageUuid,
-        )
-        if (first > 0) {
-          chat.messages.splice(first, chat.messages.length - first, ...messages)
-        } else {
-          chat.messages = messages
-          chat.hasMore = page.hasMore
+      const loaded = new Map<string, ChatMessage>()
+      let hasMore = false
+      do {
+        const page = await getMessages(chat.id, before, getToken(), request.signal)
+        if (request.signal.aborted) return
+        for (const message of page.messages) {
+          loaded.set(message.messageUuid, toMessage(message, chat.recipientUsername))
         }
-        chat.lastMessage = messages.at(-1)
+        hasMore = page.hasMore
+        before = page.messages[0]?.messageUuid
+      } while (anchor && !loaded.has(anchor) && hasMore && before)
+
+      if (older || !chat.historyAnchor || !hasMore) chat.hasMore = hasMore
+      for (const message of chat.messages) loaded.set(message.messageUuid, message)
+      chat.messages = [...loaded.values()].sort(compareMessages)
+      const latest = chat.messages.at(-1)
+      if (!older && latest) {
+        chat.historyAnchor = latest.messageUuid
+        updatePreview(chat, latest)
       }
     } catch (error) {
       if (request.signal.aborted || sessionExpired(error)) return
@@ -248,29 +268,33 @@ function createChatSession() {
     }
   }
 
-  function receiveMessage(senderUsername: string) {
-    const chat = chats.value.find(
-      (item) => item.type === 'private' && item.recipientUsername === senderUsername,
-    )
-    if (!chat) {
-      pendingPrivateUnread.set(senderUsername, (pendingPrivateUnread.get(senderUsername) ?? 0) + 1)
-      void loadChats()
-      return
+  function addMessage(chat: Chat, dto: MessageDto) {
+    if (chat.messages.some((message) => message.messageUuid === dto.messageUuid)) return
+
+    const message = toMessage(dto, chat.recipientUsername)
+    const last = chat.messages.at(-1)
+    if (!last || compareMessages(last, message) < 0) {
+      chat.messages.push(message)
+    } else {
+      const index = chat.messages.findIndex((item) => compareMessages(item, message) > 0)
+      chat.messages.splice(index, 0, message)
     }
-    if (chat !== selectedChat.value) chat.unreadCount += 1
-    void loadHistory(chat)
+
+    updatePreview(chat, message)
+    if (!dto.isMine && chat !== selectedChat.value) chat.unreadCount += 1
   }
 
-  function receiveGroupMessage(chatUuid: string, isMine: boolean) {
-    const chat = chats.value.find((item) => item.type === 'group' && item.id === chatUuid)
-    if (!chat) {
-      if (!isMine) pendingGroupUnread.set(chatUuid, (pendingGroupUnread.get(chatUuid) ?? 0) + 1)
-      void loadChats()
+  function receiveMessage(chatUuid: string, message: MessageDto) {
+    const chat = chats.value.find((item) => item.id === chatUuid)
+    if (chat) {
+      addMessage(chat, message)
       return
     }
 
-    if (!isMine && chat !== selectedChat.value) chat.unreadCount += 1
-    void loadHistory(chat)
+    const pending = pendingMessages.get(chatUuid) ?? []
+    pending.push(message)
+    pendingMessages.set(chatUuid, pending)
+    if (pending.length === 1 || !isLoading.value) void loadChats()
   }
 
   async function showChat(chatUuid: string) {
@@ -316,7 +340,6 @@ function createChatSession() {
     try {
       if (chat.type === 'private') {
         await chatClient.sendMessageToUser(chat.recipientUsername, text)
-        void loadHistory(chat)
       } else {
         await chatClient.sendMessageToGroup(chat.id, text)
       }

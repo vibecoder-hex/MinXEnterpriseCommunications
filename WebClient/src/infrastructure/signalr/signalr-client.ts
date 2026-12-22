@@ -1,12 +1,13 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr'
 
+import type { MessageDto } from '@/domain/models/message-dto'
+
 import { getToken } from '../session'
 
 const chatHubUrl = `${(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')}/Chat`
 
 export function createChatClient(
-  receiveMessage: (senderUsername: string, message: string) => void,
-  receiveGroupMessage: (chatUuid: string, isMine: boolean) => void,
+  receiveMessage: (chatUuid: string, message: MessageDto) => void,
   reconnect: () => void,
 ) {
   const connection = new HubConnectionBuilder()
@@ -15,7 +16,6 @@ export function createChatClient(
     .build()
 
   connection.on('ReceiveMessage', receiveMessage)
-  connection.on('ReceiveGroupMessage', receiveGroupMessage)
   connection.onclose(reconnect)
 
   let connecting: Promise<void> | undefined
@@ -42,7 +42,6 @@ export function createChatClient(
 
   function disconnect() {
     connection.off('ReceiveMessage', receiveMessage)
-    connection.off('ReceiveGroupMessage', receiveGroupMessage)
     return connection.stop()
   }
 

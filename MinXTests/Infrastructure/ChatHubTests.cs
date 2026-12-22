@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
 using MinXEnterpriseCommunications.Application;
 using MinXEnterpriseCommunications.Application.Interfaces;
+using MinXEnterpriseCommunications.Application.Models;
 using MinXEnterpriseCommunications.Infrastructure;
 using Moq;
 using Xunit;
@@ -37,7 +38,7 @@ public class ChatHubTests
     {
         var chatUuid = Guid.NewGuid();
         _messages.Setup(service => service.SaveGroupMessage(_senderUuid, chatUuid, "hello", default))
-            .ReturnsAsync(Result<List<Guid>>.Failure("Not a member."));
+            .ReturnsAsync(Result<SavedMessageDto>.Failure("Not a member."));
 
         using var hub = CreateHub();
         var exception = await Assert.ThrowsAsync<HubException>(() => hub.SendMessageToGroup(chatUuid, "hello"));
@@ -51,13 +52,15 @@ public class ChatHubTests
     {
         var chatUuid = Guid.NewGuid();
         var memberUuid = Guid.NewGuid();
-        var pending = new TaskCompletionSource<Result<List<Guid>>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var message = new MessageDto(Guid.NewGuid(), "hello", DateTime.UtcNow, true);
+        var received = message with { IsMine = false, SenderUsername = "sender" };
+        var pending = new TaskCompletionSource<Result<SavedMessageDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
         _messages.Setup(service => service.SaveGroupMessage(_senderUuid, chatUuid, "hello", default))
             .Returns(pending.Task);
         var recipient = new Mock<IChatClient>(MockBehavior.Strict);
         var sender = new Mock<IChatClient>(MockBehavior.Strict);
-        recipient.Setup(client => client.ReceiveGroupMessage(chatUuid, false)).Returns(Task.CompletedTask);
-        sender.Setup(client => client.ReceiveGroupMessage(chatUuid, true)).Returns(Task.CompletedTask);
+        recipient.Setup(client => client.ReceiveMessage(chatUuid, received)).Returns(Task.CompletedTask);
+        sender.Setup(client => client.ReceiveMessage(chatUuid, message)).Returns(Task.CompletedTask);
         _clients.Setup(clients => clients.Users(new[] { memberUuid.ToString() })).Returns(recipient.Object);
         _clients.Setup(clients => clients.User(_senderUuid.ToString())).Returns(sender.Object);
 
@@ -65,11 +68,11 @@ public class ChatHubTests
         var sending = hub.SendMessageToGroup(chatUuid, "hello");
         _clients.VerifyNoOtherCalls();
 
-        pending.SetResult(Result<List<Guid>>.Success([_senderUuid, memberUuid]));
+        pending.SetResult(Result<SavedMessageDto>.Success(new SavedMessageDto(chatUuid, message, [_senderUuid, memberUuid])));
         await sending;
 
-        recipient.Verify(client => client.ReceiveGroupMessage(chatUuid, false), Times.Once);
-        sender.Verify(client => client.ReceiveGroupMessage(chatUuid, true), Times.Once);
+        recipient.Verify(client => client.ReceiveMessage(chatUuid, received), Times.Once);
+        sender.Verify(client => client.ReceiveMessage(chatUuid, message), Times.Once);
     }
 
     [Fact]
@@ -114,30 +117,37 @@ public class ChatHubTests
     [Fact]
     public async Task SendMessageToUser_WaitsForSaveBeforeRoutingToRecipientUuid()
     {
-        var saved = (MessageUuid: Guid.NewGuid(), RecipientUuid: Guid.NewGuid());
-        var pending = new TaskCompletionSource<Result<(Guid MessageUuid, Guid RecipientUuid)>>(
+        var recipientUuid = Guid.NewGuid();
+        var message = new MessageDto(Guid.NewGuid(), "hello", DateTime.UtcNow, true);
+        var received = message with { IsMine = false, SenderUsername = "sender" };
+        var saved = new SavedMessageDto(Guid.NewGuid(), message, [recipientUuid]);
+        var pending = new TaskCompletionSource<Result<SavedMessageDto>>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         _messages.Setup(service => service.SavePrivateMessage(_senderUuid, "recipient", "hello"))
             .Returns(pending.Task);
-        var client = new Mock<IChatClient>();
-        client.Setup(receiver => receiver.ReceiveMessage("sender", "hello")).Returns(Task.CompletedTask);
-        _clients.Setup(callers => callers.User(saved.RecipientUuid.ToString())).Returns(client.Object);
+        var sender = new Mock<IChatClient>(MockBehavior.Strict);
+        sender.Setup(receiver => receiver.ReceiveMessage(saved.ChatUuid, message)).Returns(Task.CompletedTask);
+        _clients.Setup(callers => callers.User(_senderUuid.ToString())).Returns(sender.Object);
+        var client = new Mock<IChatClient>(MockBehavior.Strict);
+        client.Setup(receiver => receiver.ReceiveMessage(saved.ChatUuid, received)).Returns(Task.CompletedTask);
+        _clients.Setup(callers => callers.Users(new[] { recipientUuid.ToString() })).Returns(client.Object);
 
         using var hub = CreateHub();
         var sending = hub.SendMessageToUser("recipient", "hello");
         _clients.VerifyNoOtherCalls();
 
-        pending.SetResult(Result<(Guid, Guid)>.Success(saved));
+        pending.SetResult(Result<SavedMessageDto>.Success(saved));
         await sending;
 
-        client.Verify(receiver => receiver.ReceiveMessage("sender", "hello"), Times.Once);
+        sender.Verify(receiver => receiver.ReceiveMessage(saved.ChatUuid, message), Times.Once);
+        client.Verify(receiver => receiver.ReceiveMessage(saved.ChatUuid, received), Times.Once);
     }
 
     [Fact]
     public async Task SendMessageToUser_UnknownRecipient_ReturnsErrorWithoutNotifyingClients()
     {
         _messages.Setup(service => service.SavePrivateMessage(_senderUuid, "recipient", "hello"))
-            .ReturnsAsync(Result<(Guid, Guid)>.Failure("Recipient not found.", ErrorType.NotFound));
+            .ReturnsAsync(Result<SavedMessageDto>.Failure("Recipient not found.", ErrorType.NotFound));
 
         using var hub = CreateHub();
         var exception = await Assert.ThrowsAsync<HubException>(() => hub.SendMessageToUser("recipient", "hello"));

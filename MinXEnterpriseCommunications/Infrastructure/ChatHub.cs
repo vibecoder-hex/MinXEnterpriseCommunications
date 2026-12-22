@@ -2,13 +2,13 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using MinXEnterpriseCommunications.Application.Interfaces;
+using MinXEnterpriseCommunications.Application.Models;
 
 namespace MinXEnterpriseCommunications.Infrastructure;
 
 public interface IChatClient
 {
-    Task ReceiveGroupMessage(Guid chatUuid, bool isMine);
-    Task ReceiveMessage(string senderUsername, string message);
+    Task ReceiveMessage(Guid chatUuid, MessageDto message);
 }
 
 [Authorize]
@@ -41,7 +41,8 @@ public class ChatHub : Hub<IChatClient>
 
     public async Task SendMessageToGroup(Guid chatUuid, string message)
     {
-        if (!Guid.TryParse(Context.UserIdentifier, out var senderUuid))
+        string? senderUsername = Context.User?.FindFirst(ClaimTypes.Name)?.Value;
+        if (!Guid.TryParse(Context.UserIdentifier, out var senderUuid) || string.IsNullOrEmpty(senderUsername))
             throw new HubException("The authenticated user is missing identity claims.");
 
         var result = await _messageCommandService.SaveGroupMessage(senderUuid, chatUuid, message,
@@ -49,11 +50,7 @@ public class ChatHub : Hub<IChatClient>
         if (!result.IsSuccess)
             throw new HubException(result.Error);
 
-        var recipients = result.Value.Where(userUuid => userUuid != senderUuid)
-            .Select(userUuid => userUuid.ToString()).ToList();
-        await Task.WhenAll(
-            Clients.Users(recipients).ReceiveGroupMessage(chatUuid, false),
-            Clients.User(senderUuid.ToString()).ReceiveGroupMessage(chatUuid, true));
+        await DeliverMessage(result.Value, senderUuid, senderUsername);
     }
 
     public async Task SendMessageToUser(string targetUsername, string message)
@@ -66,6 +63,17 @@ public class ChatHub : Hub<IChatClient>
         if (!result.IsSuccess)
             throw new HubException(result.Error);
 
-        await Clients.User(result.Value.RecipientUuid.ToString()).ReceiveMessage(senderUsername, message);
+        await DeliverMessage(result.Value, senderUuid, senderUsername);
+    }
+
+    private async Task DeliverMessage(SavedMessageDto saved, Guid senderUuid, string senderUsername)
+    {
+        var recipients = saved.RecipientUuids.Where(userUuid => userUuid != senderUuid)
+            .Select(userUuid => userUuid.ToString()).ToList();
+        var received = saved.Message with { IsMine = false, SenderUsername = senderUsername };
+
+        await Task.WhenAll(
+            Clients.Users(recipients).ReceiveMessage(saved.ChatUuid, received),
+            Clients.User(senderUuid.ToString()).ReceiveMessage(saved.ChatUuid, saved.Message));
     }
 }
