@@ -1,5 +1,5 @@
 export interface UserSearchItemDto {
-  userUuid: string
-  username: string
-  mediaUrl: string | null
+    userUuid: string
+    username: string
+    mediaUrl: string | null
 }

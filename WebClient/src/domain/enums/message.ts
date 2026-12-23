@@ -1,5 +1,5 @@
 export enum MessageStatus {
-  Delivered = 'Delivered',
-  Sent = 'Sent',
-  Read = 'Read',
+    Delivered = 'Delivered',
+    Sent = 'Sent',
+    Read = 'Read',
 }

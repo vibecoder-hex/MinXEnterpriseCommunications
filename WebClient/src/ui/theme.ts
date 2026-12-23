@@ -6,39 +6,39 @@ const isSystemDark = ref(systemTheme.matches)
 const themePreference = ref(getStoredTheme())
 
 export const isDarkTheme = computed(() =>
-  themePreference.value === null ? isSystemDark.value : themePreference.value === 'dark',
+    themePreference.value === null ? isSystemDark.value : themePreference.value === 'dark',
 )
 
 watch(
-  themePreference,
-  (theme) => {
-    if (theme) document.documentElement.dataset.theme = theme
-  },
-  { immediate: true, flush: 'sync' },
+    themePreference,
+    (theme) => {
+        if (theme) document.documentElement.dataset.theme = theme
+    },
+    { immediate: true, flush: 'sync' },
 )
 
 systemTheme.addEventListener('change', ({ matches }) => {
-  isSystemDark.value = matches
+    isSystemDark.value = matches
 })
 
 function getStoredTheme() {
-  try {
-    const theme = localStorage.getItem(themeKey)
-    if (theme === 'light' || theme === 'dark') return theme
-  } catch {
-    // Если хранилище недоступно, используем тему системы.
-  }
+    try {
+        const theme = localStorage.getItem(themeKey)
+        if (theme === 'light' || theme === 'dark') return theme
+    } catch {
+        // Если хранилище недоступно, используем тему системы.
+    }
 
-  return null
+    return null
 }
 
 export function toggleTheme() {
-  const theme = isDarkTheme.value ? 'light' : 'dark'
-  themePreference.value = theme
+    const theme = isDarkTheme.value ? 'light' : 'dark'
+    themePreference.value = theme
 
-  try {
-    localStorage.setItem(themeKey, theme)
-  } catch {
-    // Выбор действует до перезагрузки страницы.
-  }
+    try {
+        localStorage.setItem(themeKey, theme)
+    } catch {
+        // Выбор действует до перезагрузки страницы.
+    }
 }

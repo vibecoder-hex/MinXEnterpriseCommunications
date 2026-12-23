@@ -6,27 +6,27 @@ import { apiClient } from '../api-client'
 import { HttpStatusCode } from '../http-status'
 
 export async function registerUser(user: AddUserDto) {
-  const { status } = await apiClient.post('/User', user)
-  return status === HttpStatusCode.Created
+    const { status } = await apiClient.post('/User', user)
+    return status === HttpStatusCode.Created
 }
 
 export async function getProfile(token: string | null, signal: AbortSignal) {
-  const { data } = await apiClient.get<UserProfileDto>('/User/Profile', {
-    headers: { Authorization: `Bearer ${token}` },
-    signal,
-  })
-  return data
+    const { data } = await apiClient.get<UserProfileDto>('/User/Profile', {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+    })
+    return data
 }
 
 export async function searchUsersByUsername(
-  username: string,
-  token: string | null,
-  signal: AbortSignal,
+    username: string,
+    token: string | null,
+    signal: AbortSignal,
 ) {
-  const { data } = await apiClient.get<UserSearchItemDto[]>('/SearchUsers', {
-    params: { username },
-    headers: { Authorization: `Bearer ${token}` },
-    signal,
-  })
-  return data
+    const { data } = await apiClient.get<UserSearchItemDto[]>('/SearchUsers', {
+        params: { username },
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+    })
+    return data
 }

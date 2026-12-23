@@ -11,43 +11,43 @@ import ProfileView from '@/ui/views/ProfileView.vue'
 import RegisterView from '@/ui/views/RegisterView.vue'
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [
-    { path: '/login', name: 'Вход', component: LoginView },
-    { path: '/register', name: 'Регистрация', component: RegisterView },
-    {
-      path: '/',
-      component: ClientView,
-      // Дочерние маршруты наследуют признак requiresAuth от этого маршрута.
-      meta: { requiresAuth: true },
-      children: [
-        { path: '', redirect: '/chats' },
-        { path: 'chats', name: 'Чаты', component: ChatsView },
-        { path: 'groups', name: 'Группы', component: GroupsView },
+    history: createWebHistory(import.meta.env.BASE_URL),
+    routes: [
+        { path: '/login', name: 'Вход', component: LoginView },
+        { path: '/register', name: 'Регистрация', component: RegisterView },
         {
-          path: 'calls',
-          name: 'Звонки',
-          component: EmptySectionView,
-          props: {
-            icon: 'calls',
-            heading: 'Звонки в разработке',
-            description: 'Здесь появится история ваших звонков.',
-          },
+            path: '/',
+            component: ClientView,
+            // Дочерние маршруты наследуют признак requiresAuth от этого маршрута.
+            meta: { requiresAuth: true },
+            children: [
+                { path: '', redirect: '/chats' },
+                { path: 'chats', name: 'Чаты', component: ChatsView },
+                { path: 'groups', name: 'Группы', component: GroupsView },
+                {
+                    path: 'calls',
+                    name: 'Звонки',
+                    component: EmptySectionView,
+                    props: {
+                        icon: 'calls',
+                        heading: 'Звонки в разработке',
+                        description: 'Здесь появится история ваших звонков.',
+                    },
+                },
+                { path: 'contacts', name: 'Контакты', component: ContactsView },
+                { path: 'profile', name: 'Профиль', component: ProfileView },
+            ],
         },
-        { path: 'contacts', name: 'Контакты', component: ContactsView },
-        { path: 'profile', name: 'Профиль', component: ProfileView },
-      ],
-    },
-  ],
+    ],
 })
 
 router.beforeEach((to) => {
-  if (to.meta.requiresAuth && !getToken()) return '/login'
-  if ((to.path === '/login' || to.path === '/register') && getToken()) return '/chats'
+    if (to.meta.requiresAuth && !getToken()) return '/login'
+    if ((to.path === '/login' || to.path === '/register') && getToken()) return '/chats'
 })
 
 router.afterEach((to) => {
-  document.title = to.name ? `${String(to.name)} · MinX` : 'MinX'
+    document.title = to.name ? `${String(to.name)} · MinX` : 'MinX'
 })
 
 export default router
