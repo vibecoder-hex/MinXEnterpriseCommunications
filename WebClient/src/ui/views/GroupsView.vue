@@ -7,8 +7,8 @@ import { HttpError, HttpStatusCode } from '@/infrastructure/http/http-status'
 import { endSession } from '@/infrastructure/session'
 import PrimaryButton from '@/ui/components/buttons/PrimaryButton.vue'
 import UserSearchField from '@/ui/components/fields/UserSearchField.vue'
-import { useChatSession } from './chat-session'
-import { useUserSearch } from './user-search'
+import { useChatSession } from '@/ui/composables/chat/chat-session'
+import { useUserSearch } from '@/ui/composables/user/user-search'
 
 const { createGroupChat } = useChatSession()
 const router = useRouter()

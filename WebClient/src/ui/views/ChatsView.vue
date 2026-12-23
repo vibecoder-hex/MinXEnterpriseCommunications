@@ -6,7 +6,7 @@ import MessageComposer from '@/ui/components/forms/MessageComposer.vue'
 import ChatList from '@/ui/components/lists/ChatList.vue'
 import ChatMemberList from '@/ui/components/lists/ChatMemberList.vue'
 import ChatHistory from '@/ui/components/messages/ChatHistory.vue'
-import { useChatSession } from './chat-session'
+import { useChatSession } from '@/ui/composables/chat/chat-session'
 import EmptySectionView from './EmptySectionView.vue'
 
 const {

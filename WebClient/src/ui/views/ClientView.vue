@@ -4,7 +4,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import minxLogo from '@/ui/assets/minx-logo.png'
 import ClientIcon from '@/ui/components/ClientIcon.vue'
-import { provideChatSession } from './chat-session'
+import { provideChatSession } from '@/ui/composables/chat/chat-session'
 
 const route = useRoute()
 const { chats } = provideChatSession()

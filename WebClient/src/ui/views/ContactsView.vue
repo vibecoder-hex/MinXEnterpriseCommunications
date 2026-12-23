@@ -14,8 +14,8 @@ import { endSession, getToken } from '@/infrastructure/session'
 import PrimaryButton from '@/ui/components/buttons/PrimaryButton.vue'
 import UserSearchField from '@/ui/components/fields/UserSearchField.vue'
 import ContactList from '@/ui/components/lists/ContactList.vue'
-import { useChatSession } from './chat-session'
-import { useUserSearch } from './user-search'
+import { useChatSession } from '@/ui/composables/chat/chat-session'
+import { useUserSearch } from '@/ui/composables/user/user-search'
 
 const router = useRouter()
 const { query, users, isLoading, error } = useUserSearch()
